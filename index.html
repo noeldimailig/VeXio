@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Arduino Bench</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="gSilver" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#eceef1"/>
+        <stop offset=".55" stop-color="#c3c7ce"/>
+        <stop offset="1" stop-color="#a9aeb6"/>
+      </linearGradient>
+      <linearGradient id="gShine" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#fff" stop-opacity=".16"/>
+        <stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+        <stop offset="1" stop-color="#000" stop-opacity=".2"/>
+      </linearGradient>
+      <filter id="fGlow" x="-100%" y="-100%" width="300%" height="300%">
+        <feGaussianBlur stdDeviation="8"/>
+      </filter>
+    </defs>
+  </svg>
+
+  <div class="app" id="app">
+    <header class="top">
+      <div class="brand">
+        <div class="brand-row">
+          <h1>Arduino Bench</h1>
+          <span class="sync-badge" id="syncBadge" data-mode="local">Local</span>
+        </div>
+        <div class="sub">Place parts on the bench or breadboard, drag pins to wire, and test with the right-hand lab tools.</div>
+      </div>
+      <div class="tools" role="toolbar" aria-label="Workspace tools">
+        <button class="btn toggle" id="tToggleLeft" aria-pressed="true" title="Toggle Parts panel ([)">Parts <kbd>[</kbd></button>
+        <button class="btn toggle" id="tToggleRight" aria-pressed="true" title="Toggle Lab Tools panel (])">Lab <kbd>]</kbd></button>
+        <span class="sep"></span>
+        <button class="btn" id="tUndo" disabled title="Undo (Ctrl+Z)">Undo</button>
+        <button class="btn" id="tRedo" disabled title="Redo (Ctrl+Shift+Z)">Redo</button>
+        <span class="sep"></span>
+        <button class="btn" id="tRotate" disabled>Rotate <kbd>R</kbd></button>
+        <button class="btn" id="tDup" disabled>Duplicate <kbd>D</kbd></button>
+        <button class="btn danger" id="tDel" disabled>Delete <kbd>Del</kbd></button>
+        <span class="sep"></span>
+        <button class="btn" id="tZoomOut" aria-label="Zoom out">&minus;</button>
+        <button class="btn" id="tZoomIn" aria-label="Zoom in">+</button>
+        <button class="btn" id="tFit">Fit</button>
+        <span class="sep"></span>
+        <button class="btn" id="tReset">Reset scene</button>
+      </div>
+    </header>
+
+    <aside class="palette" aria-label="Parts">
+      <div class="panel-head">
+        <h2>Parts</h2>
+        <button class="panel-btn" id="collapseLeft" title="Collapse Parts panel ([)" aria-label="Collapse Parts panel" aria-expanded="true">&laquo;</button>
+      </div>
+      <div class="list" id="palette"></div>
+      <p class="hint">Click a part to add it to the middle of the canvas.</p>
+    </aside>
+
+    <div class="splitter" id="resLeft" role="separator" aria-orientation="vertical" aria-label="Resize Parts panel" aria-valuemin="140" aria-valuemax="460" aria-valuenow="220" tabindex="0" title="Drag to resize, double-click to reset"></div>
+
+    <main class="canvas" id="canvas">
+      <button class="reopen-tab left" id="reopenLeft" hidden title="Show Parts panel ([)" aria-label="Show Parts panel">Parts &rsaquo;</button>
+      <button class="reopen-tab right" id="reopenRight" hidden title="Show Lab Tools panel (])" aria-label="Show Lab Tools panel">&lsaquo; Lab</button>
+      <svg id="ws" role="application" aria-label="Circuit workspace">
+        <g id="world">
+          <g id="partsG"></g>
+          <g id="wiresG"></g>
+          <g id="over"></g>
+        </g>
+      </svg>
+      <section class="inspector" id="inspector" aria-label="Selected component properties" aria-live="polite" hidden>
+        <div class="panel-head">
+          <h2 id="inspectorTitle">Inspector</h2>
+          <button class="panel-btn" id="inspectorClose" title="Hide inspector" aria-label="Hide inspector">&times;</button>
+        </div>
+        <div class="props-body" id="props"></div>
+      </section>
+      <div class="status" id="status"></div>
+      <div class="float" id="float" hidden></div>
+    </main>
+
+    <div class="splitter" id="resRight" role="separator" aria-orientation="vertical" aria-label="Resize Lab Tools panel" aria-valuemin="220" aria-valuemax="540" aria-valuenow="300" tabindex="0" title="Drag to resize, double-click to reset"></div>
+
+    <aside class="props" aria-label="Code editor">
+      <div class="panel-head">
+        <h2>Code Editor</h2>
+        <button class="panel-btn" id="collapseRight" title="Collapse Lab Tools panel (])" aria-label="Collapse Lab Tools panel" aria-expanded="true">&raquo;</button>
+      </div>
+      <div class="tabpane" id="paneCode" role="tabpanel" aria-label="Code editor">
+        <div class="tool-row">
+          <select id="codePreset" aria-label="Code example template"></select>
+          <span class="lang-pill" title="C/C++ only with IntelliSense">C/C++</span>
+        </div>
+        <div id="sketch" class="sketch-host" aria-label="C/C++ Sketch Editor"></div>
+        <p class="hint">Monaco C/C++ with Arduino IntelliSense. Compiles <code>setup()</code> &amp; <code>loop()</code> live.</p>
+        <div class="row">
+          <button class="btn" id="codeCompile" type="button" title="Compile sketch">Compile</button>
+          <button class="btn primary" id="codeRun" type="button" title="Run sketch (Ctrl+Enter)">Run</button>
+          <button class="btn" id="codeStop" type="button" disabled>Stop</button>
+          <button class="btn" id="codeReset" type="button">Reset</button>
+          <span class="code-status" id="codeStatus" role="status" aria-live="polite"></span>
+        </div>
+      </div>
+    </aside>
+
+    <div class="dock-resizer" id="dockResizer" role="separator" aria-orientation="horizontal" aria-label="Resize docked tool window" aria-valuemin="130" aria-valuemax="420" aria-valuenow="200" tabindex="0" title="Drag to resize docked window" hidden></div>
+    <section class="tool-dock" id="toolDock" aria-label="Docked lab window" hidden>
+      <div class="tool-dock-content">
+        <div class="tool-dock-head">
+          <h2 id="dockTitle">Tool Window</h2>
+          <div class="tool-dock-actions">
+            <button class="panel-btn dock-pin" id="dockPin" type="button" aria-label="Pinned" aria-pressed="true" title="Pinned: click to enable auto-hide">Pin</button>
+            <button class="panel-btn" id="dockClose" type="button" aria-label="Close active tool window" title="Close active tool window">&times;</button>
+          </div>
+        </div>
+        <div class="tabpane" id="paneSerial" role="tabpanel" aria-label="Serial monitor" hidden>
+          <div class="tool-row">
+            <select id="serialBaud" aria-label="Baud rate">
+              <option value="4800">4800 baud</option>
+              <option value="9600" selected>9600 baud</option>
+              <option value="19200">19200 baud</option>
+              <option value="38400">38400 baud</option>
+              <option value="57600">57600 baud</option>
+              <option value="115200">115200 baud</option>
+            </select>
+            <label class="inline-chk"><input type="checkbox" id="serialTime"> Time</label>
+          </div>
+          <div class="serial-status" id="serialStatus" hidden></div>
+          <div class="serial" id="serialLog" aria-live="polite"></div>
+          <form class="serial-send" id="serialForm">
+            <input id="serialInput" placeholder="Send a line…" autocomplete="off" aria-label="Serial input">
+            <button class="btn" type="submit">Send</button>
+          </form>
+          <div class="row"><button class="btn" id="serialClear" type="button">Clear</button></div>
+        </div>
+        <div class="tabpane" id="paneScope" role="tabpanel" aria-label="Oscilloscope" hidden>
+          <div class="tool-row">
+            <select id="scopeSrc" aria-label="Signal channel">
+              <option value="auto" selected>Auto (Active signal)</option>
+              <option value="pot">Potentiometer (V)</option>
+              <option value="buzzer">Buzzer (Square wave)</option>
+              <option value="d13">Arduino D13</option>
+              <option value="d9">Arduino PWM ~9</option>
+              <option value="battery">Battery DC</option>
+            </select>
+            <select id="scopeRate" aria-label="Timebase">
+              <option value="1">1x</option>
+              <option value="2" selected>2x</option>
+              <option value="4">4x</option>
+            </select>
+            <button class="btn" id="scopePause" type="button">Pause</button>
+          </div>
+          <canvas id="scope" width="260" height="170" aria-label="Oscilloscope trace"></canvas>
+          <div class="scope-stats" id="scopeStats">0.00 V · 0 Hz</div>
+          <p class="hint" id="scopeHint">Connect or add a potentiometer, buzzer, or run a sketch.</p>
+        </div>
+        <div class="tabpane" id="paneOutput" role="tabpanel" aria-label="Output and netlist" hidden>
+          <div class="serial" id="outputLog" aria-live="polite"></div>
+          <div class="row">
+            <button class="btn" id="outNetlist" type="button">Inspect Netlist</button>
+            <button class="btn" id="outClear" type="button">Clear</button>
+          </div>
+        </div>
+        <div class="tabpane" id="paneLibs" role="tabpanel" aria-label="Library manager" hidden>
+          <div class="tool-row">
+            <input id="libSearch" type="search" placeholder="Search libraries…" aria-label="Search libraries">
+            <select id="libCat" aria-label="Library category">
+              <option value="all" selected>All</option>
+              <option value="Actuator">Actuator</option>
+              <option value="Display">Display</option>
+              <option value="Sensor">Sensor</option>
+            </select>
+          </div>
+          <div class="lib-list" id="libList"></div>
+        </div>
+      </div>
+    </section>
+    <div class="dock-launcher tabs" id="dockLauncher" role="tablist" aria-label="Tool windows">
+      <button class="tab dock-launcher-btn" type="button" role="tab" data-dock-tool="serial" aria-selected="false" aria-pressed="false" aria-controls="paneSerial" title="Open Serial Monitor">Serial</button>
+      <button class="tab dock-launcher-btn" type="button" role="tab" data-dock-tool="scope" aria-selected="false" aria-pressed="false" aria-controls="paneScope" title="Open Oscilloscope">Scope</button>
+      <button class="tab dock-launcher-btn" type="button" role="tab" data-dock-tool="output" aria-selected="false" aria-pressed="false" aria-controls="paneOutput" title="Open Output">Output</button>
+      <button class="tab dock-launcher-btn" type="button" role="tab" data-dock-tool="libs" aria-selected="false" aria-pressed="false" aria-controls="paneLibs" title="Open Library Manager">Libraries</button>
+    </div>
+  </div>
+
+  <script type="module" src="./src/ui/app.js"></script>
+</body>
+</html>
