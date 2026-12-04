@@ -70,39 +70,103 @@ function showView(name) {
 /* Authentication                                                             */
 /* -------------------------------------------------------------------------- */
 
+function renderAuthChrome() {
+  const signup = state.authTab === 'signup';
+  const kicker = $('authKicker');
+  const title = $('authTitle');
+  const subtitle = $('authSubtitle');
+  const switchEl = $('authSwitch');
+  if (!kicker || !title || !subtitle || !switchEl) return;
+
+  kicker.textContent = signup ? 'Join the classroom' : 'Welcome back';
+  title.textContent = signup ? 'Create your account' : 'Sign in to your classroom';
+  subtitle.textContent = signup
+    ? 'Choose your role and we will set up the right workspace.'
+    : 'Use your school account to continue where you left off.';
+  switchEl.innerHTML = signup
+    ? 'Already have an account? <button type="button" data-auth-mode="signin">Sign in</button>'
+    : 'New to Arduino Bench? <button type="button" data-auth-mode="signup">Create an account</button>';
+}
+
 function renderAuthForm() {
   const form = $('authForm');
   if (!form) return;
   const signup = state.authTab === 'signup';
+  renderAuthChrome();
+
   form.innerHTML = `
     ${signup ? `
-      <label class="field"><span>Full name</span><input name="name" type="text" autocomplete="name" required minlength="2" placeholder="Ada Lovelace"></label>
-      <label class="field"><span>Account type</span>
-        <select name="role" id="authRole">
-          <option value="student">Student</option>
-          <option value="instructor">Instructor</option>
-        </select>
+      <label class="field"><span>Full name</span>
+        <span class="input-wrap"><i class="fa-solid fa-user" aria-hidden="true"></i><input name="name" type="text" autocomplete="name" required minlength="2" placeholder="Ada Lovelace"></span>
       </label>
-      <label class="field" id="instructorCodeField" hidden><span>Instructor access code</span><input name="instructorCode" type="text" autocomplete="off" placeholder="Provided by your school"></label>
+
+      <fieldset class="role-picker">
+        <legend>I'm joining as</legend>
+        <div class="role-grid">
+          <label class="role-option">
+            <input class="sr-only" type="radio" name="role" value="student" checked>
+            <span class="role-icon"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i></span>
+            <span class="role-copy"><strong>Student</strong><small>Build and explore circuits</small></span>
+            <span class="role-check"><i class="fa-solid fa-check" aria-hidden="true"></i></span>
+          </label>
+          <label class="role-option">
+            <input class="sr-only" type="radio" name="role" value="instructor">
+            <span class="role-icon"><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i></span>
+            <span class="role-copy"><strong>Instructor</strong><small>Create classes and activities</small></span>
+            <span class="role-check"><i class="fa-solid fa-check" aria-hidden="true"></i></span>
+          </label>
+        </div>
+      </fieldset>
+
+      <label class="field" id="instructorCodeField" hidden><span>Instructor access code</span>
+        <span class="input-wrap"><i class="fa-solid fa-key" aria-hidden="true"></i><input name="instructorCode" type="text" autocomplete="off" placeholder="Provided by your school"></span>
+      </label>
     ` : ''}
-    <label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" required placeholder="you@school.edu"></label>
-    <label class="field"><span>Password</span><input name="password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" required minlength="8" placeholder="At least 8 characters"></label>
+    <label class="field"><span>Email</span>
+      <span class="input-wrap"><i class="fa-solid fa-envelope" aria-hidden="true"></i><input name="email" type="email" autocomplete="email" required placeholder="you@school.edu"></span>
+    </label>
+    <label class="field"><span>Password</span>
+      <span class="input-wrap has-reveal">
+        <i class="fa-solid fa-lock" aria-hidden="true"></i>
+        <input name="password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" required minlength="8" placeholder="At least 8 characters">
+        <button type="button" class="field-reveal" data-reveal-password aria-label="Show password" title="Show password"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>
+      </span>
+    </label>
     <button type="submit" class="btn primary auth-submit">
-      <i class="fa-solid ${signup ? 'fa-user-plus' : 'fa-right-to-bracket'}" aria-hidden="true"></i>
-      ${signup ? 'Create account' : 'Sign in'}
+      <i class="fa-solid ${signup ? 'fa-user-plus' : 'fa-arrow-right-to-bracket'}" aria-hidden="true"></i>
+      ${signup ? 'Create account' : 'Continue'}
     </button>
-    <p class="auth-error" id="authError" hidden></p>
+    <p class="auth-error" id="authError" role="alert" hidden></p>
   `;
 
-  const roleSelect = form.querySelector('#authRole');
+  const roleInputs = Array.from(form.querySelectorAll('input[name="role"]'));
   const codeField = form.querySelector('#instructorCodeField');
-  if (roleSelect) {
-    roleSelect.addEventListener('change', () => {
-      codeField.hidden = roleSelect.value !== 'instructor';
+  const syncRole = () => {
+    let instructor = false;
+    roleInputs.forEach((input) => {
+      const selected = input.checked;
+      input.closest('.role-option')?.classList.toggle('selected', selected);
+      if (selected) instructor = input.value === 'instructor';
     });
-  }
+    if (codeField) codeField.hidden = !instructor;
+  };
+  roleInputs.forEach((input) => input.addEventListener('change', syncRole));
+  if (roleInputs.length) syncRole();
 
-  form.addEventListener('submit', async (event) => {
+  form.querySelectorAll('[data-reveal-password]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const input = button.closest('.input-wrap')?.querySelector('input');
+      if (!input) return;
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      const label = show ? 'Hide password' : 'Show password';
+      button.setAttribute('aria-label', label);
+      button.setAttribute('title', label);
+      button.innerHTML = `<i class="fa-solid ${show ? 'fa-eye-slash' : 'fa-eye'}" aria-hidden="true"></i>`;
+    });
+  });
+
+  form.onsubmit = async (event) => {
     event.preventDefault();
     const button = form.querySelector('.auth-submit');
     const errorEl = form.querySelector('#authError');
@@ -129,28 +193,24 @@ function renderAuthForm() {
       }
       window.location.reload();
     } catch (error) {
-      errorEl.textContent = error.message || 'Unable to sign in.';
+      errorEl.textContent = error.message || (signup ? 'Unable to create your account.' : 'Unable to sign in.');
       errorEl.hidden = false;
       button.disabled = false;
       button.innerHTML = original;
     }
-  });
+  };
 }
 
-function bindAuthTabs() {
-  document.querySelectorAll('[data-auth-tab]').forEach((tab) => {
-    tab.addEventListener('click', () => {
-      state.authTab = tab.getAttribute('data-auth-tab');
-      document.querySelectorAll('[data-auth-tab]').forEach((other) => {
-        const active = other === tab;
-        other.classList.toggle('active', active);
-        other.setAttribute('aria-selected', String(active));
-      });
-      $('authNote').textContent = state.authTab === 'signup'
-        ? 'Students join classes with a code. Instructors can create classes, activities, and assignments.'
-        : 'Use your school account to enter the classroom.';
-      renderAuthForm();
-    });
+function bindAuthModes() {
+  const switchEl = $('authSwitch');
+  if (!switchEl) return;
+  switchEl.addEventListener('click', (event) => {
+    const trigger = event.target.closest('[data-auth-mode]');
+    if (!trigger) return;
+    const mode = trigger.getAttribute('data-auth-mode');
+    if (mode === state.authTab) return;
+    state.authTab = mode;
+    renderAuthForm();
   });
 }
 
@@ -1321,7 +1381,7 @@ async function copyText(text) {
 /* -------------------------------------------------------------------------- */
 
 export async function initPortal() {
-  bindAuthTabs();
+  bindAuthModes();
   try {
     state.session = await getSession();
   } catch (error) {

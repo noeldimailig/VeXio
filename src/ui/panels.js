@@ -1,4 +1,4 @@
-import { DEFS, ORDER, WIRE_COLORS } from './parts/index.js';
+import { DEFS, ORDER, WIRE_COLORS, KEYPAD_KEYS } from './parts/index.js';
 import { RES_COL, bandsFromOhms, ohmsFromBands, formatOhms } from './parts/outputs-power.js';
 import { esc } from './svg-utils.js';
 import { pinInfo } from './geometry.js';
@@ -95,6 +95,12 @@ function fieldHTML(f, p) {
     const v = p.props[f.k];
     const id = `f_${f.k}`;
     if (f.t === 'resistor') return resistorHTML(p);
+    if (f.t === 'keypad') {
+        return `<label>${f.l} <span class="val">${v ? esc(v) : 'None'}</span></label>` +
+            '<div class="kp-grid" role="group" aria-label="Keypad keys">' +
+            KEYPAD_KEYS.map((k) => `<button type="button" class="kp-key" data-kp-key="${esc(k)}" aria-pressed="${String(v) === k}">${esc(k)}</button>`).join('') +
+            `<button type="button" class="kp-key kp-none" data-kp-key="" aria-pressed="${!v}">Release key</button></div>`;
+    }
     if (f.t === 'swatch') {
         const active = f.o.find((o) => o[1] === v);
         return `<label>${f.l} <span class="val">${active ? active[0] : ''}</span></label>` +
@@ -325,7 +331,7 @@ export function createPanels({ state, dom, storage, actions, renderer, onLayoutC
         }
 
         const titles = { serial: 'Serial Monitor', scope: 'Oscilloscope', output: 'Output', libs: 'Libraries' };
-        const titleIcons = { serial: 'terminal', scope: 'wave-square', output: 'list-ul', libs: 'book-open' };
+        const titleIcons = { serial: 'terminal', scope: 'wave-square', output: 'file-lines', libs: 'book-open' };
         dockTitleEl.innerHTML = visible
             ? `${icon(titleIcons[activeDock])}<span>${titles[activeDock]}</span>`
             : `${icon('window-maximize')}<span>Tool Window</span>`;
@@ -553,7 +559,12 @@ export function createPanels({ state, dom, storage, actions, renderer, onLayoutC
             updateSerialStatus();
         },
         onSerialPrint: (text, newline) => serialWrite(text, newline),
-        onRender: () => { if (renderer) renderer.render(); }
+        onRender: () => {
+            if (renderer) renderer.render();
+            const p = state.sel && state.sel.k === 'part' && state.sel.ids.length === 1 ? state.partById(state.sel.ids[0]) : null;
+            const rev = p ? `${p.id}:${p._rev ? 1 : 0}` : '';
+            if (rev !== lastInspectorRev) buildProps();
+        }
     });
 
     function pushInputsToWorker() {
@@ -959,7 +970,7 @@ export function createPanels({ state, dom, storage, actions, renderer, onLayoutC
             const d = DEFS[t];
             const b = d.bb;
             const fake = { props: structuredClone(d.props) };
-            return `<button class="part-btn" data-type="${t}" aria-label="Add ${d.name}"><svg viewBox="${b[0]} ${b[1]} ${b[2] - b[0]} ${b[3] - b[1]}" preserveAspectRatio="xMidYMid meet">${d.art(fake)}</svg><span>${d.name}</span></button>`;
+            return `<button class="part-btn" data-type="${t}" aria-label="Add ${d.name}" data-tip="${esc(d.name)}: ${esc(d.desc)}"><svg viewBox="${b[0]} ${b[1]} ${b[2] - b[0]} ${b[3] - b[1]}" preserveAspectRatio="xMidYMid meet">${d.art(fake)}</svg><span>${d.name}</span></button>`;
         }).join('');
     }
 
@@ -973,8 +984,11 @@ export function createPanels({ state, dom, storage, actions, renderer, onLayoutC
         if (!state.sel) return '';
         return state.sel.k === 'part' ? `p:${state.sel.ids.join(',')}` : `w:${state.sel.id}`;
     }
+    let lastInspectorRev = '';
 
     function buildProps() {
+        const selPart = state.sel && state.sel.k === 'part' && state.sel.ids.length === 1 ? state.partById(state.sel.ids[0]) : null;
+        lastInspectorRev = selPart ? `${selPart.id}:${selPart._rev ? 1 : 0}` : '';
         const sk = selKey();
         if (sk !== lastSelKey) {
             inspectorHidden = false;
@@ -990,7 +1004,7 @@ export function createPanels({ state, dom, storage, actions, renderer, onLayoutC
             inspectorTitleEl.textContent = 'Selection';
             propsEl.innerHTML = `<p class="name">${state.sel.ids.length} parts selected</p>` +
                 '<p class="hint">Drag any selected part to move them together. Shift-click to add or remove.</p>' +
-                `<div class="row">${actionButton('rotate', 'Rotate', 'rotate')}${actionButton('copy', 'Duplicate', 'dup')}${actionButton('trash-can', 'Delete', 'del', 'btn danger')}</div>`;
+                `<div class="row">${actionButton('arrows-spin', 'Rotate', 'rotate')}${actionButton('copy', 'Duplicate', 'dup')}${actionButton('trash-can', 'Delete', 'del', 'btn danger')}</div>`;
             return;
         }
         if (state.sel.k === 'part') {
@@ -999,10 +1013,14 @@ export function createPanels({ state, dom, storage, actions, renderer, onLayoutC
             const d = DEFS[p.type];
             inspectorTitleEl.textContent = 'Component';
             propsEl.innerHTML = `<p class="name">${d.name}</p>` +
+                `<p class="part-desc">${esc(d.desc)}</p>` +
+                (d.polarity ? '<p class="pol-note"><b>Polarized</b> &mdash; match the + and &minus; pins.</p>' : '') +
+                (d.polNote ? `<p class="pol-note">${d.polNote}</p>` : '') +
+                (p._rev ? '<p class="pol-warning"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Connected backwards. Swap the + and &minus; wires.</p>' : '') +
                 (d.fields.length ? d.fields.map((f) => fieldHTML(f, p)).join('') : '<p class="hint">Wire pins to connect this part in your circuit.</p>') +
                 `<div class="row">` +
                 (d.click ? `<button class="btn primary" type="button" data-act="click" aria-label="${esc(d.act)}" title="${esc(d.act)}"><i class="fa-solid fa-hand-pointer" aria-hidden="true"></i> ${esc(d.act)}</button>` : '') +
-                `${actionButton('rotate', 'Rotate', 'rotate')}${actionButton('copy', 'Copy', 'dup')}${actionButton('trash-can', 'Delete', 'del', 'btn danger')}</div>`;
+                `${actionButton('arrows-spin', 'Rotate', 'rotate')}${actionButton('copy', 'Copy', 'dup')}${actionButton('trash-can', 'Delete', 'del', 'btn danger')}</div>`;
             return;
         }
         const w = state.wires.find((x) => x.id === state.sel.id);
@@ -1026,7 +1044,11 @@ export function createPanels({ state, dom, storage, actions, renderer, onLayoutC
         const wc = t.getAttribute('data-wc');
         const sk = t.getAttribute('data-sk');
         const sv = t.getAttribute('data-sv');
-        if (act === 'rotate') actions.rotateSel();
+        const kp = t.getAttribute('data-kp-key');
+        if (kp !== null && state.sel?.k === 'part' && state.sel.ids.length === 1) {
+            actions.updatePartProp(state.sel.ids[0], 'key', kp);
+            buildProps();
+        } else if (act === 'rotate') actions.rotateSel();
         else if (act === 'dup') actions.dupSel();
         else if (act === 'del') actions.delSel();
         else if (act === 'resetWire' && state.sel?.k === 'wire') {
@@ -1115,6 +1137,7 @@ export function createPanels({ state, dom, storage, actions, renderer, onLayoutC
     return {
         buildPalette,
         buildProps,
+        refreshPolarity: () => hal.driveCircuitFromPins(),
         togglePanel,
         showInspector,
         showTab,

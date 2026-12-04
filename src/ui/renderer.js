@@ -12,9 +12,14 @@ export function createRenderer(state, dom) {
     const cy = d.h / 2;
     const b = d.bb;
     const isSel = state.sel && state.sel.k === 'part' && state.sel.ids.includes(p.id);
+    const badge = p._rev
+      ? `<g class="pol-bad" transform="translate(${b[2] - 2} ${b[1] + 2}) rotate(${-(p.rot || 0)})" data-tip="Reverse polarity - swap the + and - connections.">` +
+        '<circle r="6.5" fill="#e5484d" stroke="var(--panel)" stroke-width="1.5"/>' +
+        '<text y="3.2" text-anchor="middle" font-size="9.5" font-weight="800" fill="#fff">!</text></g>'
+      : '';
     return `<g class="part" data-id="${p.id}" transform="translate(${p.x} ${p.y}) rotate(${p.rot} ${cx} ${cy})">` +
       `<rect x="${b[0]}" y="${b[1]}" width="${b[2] - b[0]}" height="${b[3] - b[1]}" fill="transparent"/>` +
-      d.art(p) +
+      d.art(p) + badge +
       (isSel ? `<rect class="selbox" x="${b[0] - 4}" y="${b[1] - 4}" width="${b[2] - b[0] + 8}" height="${b[3] - b[1] + 8}" rx="6" vector-effect="non-scaling-stroke"/>` : '') +
       '</g>';
   }
@@ -31,7 +36,7 @@ export function createRenderer(state, dom) {
     floatEl.innerHTML = `<span class="fn">${p ? d.name : `${picked.length} parts`}</span>` +
       (p && d.click ? `<button class="fbtn primary" data-fa="click" aria-label="${esc(d.act)}" title="${esc(d.act)}">${d.act}</button>` : '') +
       (p ? `<button class="fbtn" data-fa="props" aria-label="Show properties" title="Show properties">${icon('sliders')}</button>` : '') +
-      `<button class="fbtn" data-fa="rotate" aria-label="Rotate" title="Rotate">${icon('rotate')}</button>` +
+      `<button class="fbtn" data-fa="rotate" aria-label="Rotate" title="Rotate">${icon('arrows-spin')}</button>` +
       `<button class="fbtn" data-fa="dup" aria-label="Copy" title="Copy">${icon('copy')}</button>` +
       `<button class="fbtn danger" data-fa="del" aria-label="Delete" title="Delete">${icon('trash-can')}</button>`;
     floatEl.hidden = false;

@@ -19,3 +19,8 @@ export function hdr(x, y, w, h, xs, yc) {
 export function legs(list, y0) {
   return list.map((l) => `<path d="M${l[0]} ${y0} V${l[1]}" stroke="${SILVER}" stroke-width="2.3" stroke-linecap="round"/>`).join('');
 }
+
+// Shared top-light/edge-shade overlay so every part gets the same crisp finish.
+export function sheen(x, y, w, h, rx = 0) {
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}"${rx ? ` rx="${rx}"` : ''} fill="url(#gShine)"/>`;
+}

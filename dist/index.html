@@ -4,8 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Arduino Bench</title>
-  <script type="module" crossorigin src="/assets/index-B0TGibUY.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/index-BEv4n_bF.css">
+  <script>
+    // Apply the saved theme before first paint so dark/light never flashes.
+    (function () {
+      try {
+        var mode = localStorage.getItem('embedsim-theme') || 'system';
+        var dark = mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+      } catch (e) { /* storage blocked */ }
+    })();
+  </script>
+  <script type="module" crossorigin src="/assets/index-BPaBfZ1v.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-BLDF_j99.css">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -33,19 +44,56 @@
 
   <div class="auth-shell" id="authView" hidden>
     <div class="auth-card">
-      <div class="auth-brand">
-        <div class="auth-logo"><i class="fa-solid fa-microchip" aria-hidden="true"></i></div>
-        <div>
-          <h1>Arduino Bench</h1>
-          <p>Embedded systems classroom simulator</p>
+      <button type="button" class="btn icon-btn theme-toggle auth-theme" data-theme-toggle aria-label="Color theme" title="Color theme"><i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i></button>
+
+      <aside class="auth-aside">
+        <div class="auth-brand">
+          <div class="auth-logo"><i class="fa-solid fa-microchip" aria-hidden="true"></i></div>
+          <div>
+            <strong>Arduino Bench</strong>
+            <span>Embedded systems classroom</span>
+          </div>
         </div>
-      </div>
-      <div class="auth-tabs" role="tablist" aria-label="Authentication">
-        <button type="button" class="auth-tab active" data-auth-tab="signin" role="tab" aria-selected="true">Sign in</button>
-        <button type="button" class="auth-tab" data-auth-tab="signup" role="tab" aria-selected="false">Create account</button>
-      </div>
-      <form class="auth-form" id="authForm" autocomplete="on"></form>
-      <p class="auth-note" id="authNote">Use your school account to enter the classroom.</p>
+
+        <div class="auth-hero">
+          <p class="auth-eyebrow">Learn by building</p>
+          <h2>Where circuits<br><em>come alive.</em></h2>
+          <p>Wire up components, write Arduino code, and watch your project respond in real time.</p>
+        </div>
+
+        <ul class="auth-points">
+          <li>
+            <span class="auth-point-icon"><i class="fa-solid fa-bolt" aria-hidden="true"></i></span>
+            <div><strong>Live simulation</strong><small>Every wire and pin responds instantly.</small></div>
+          </li>
+          <li>
+            <span class="auth-point-icon"><i class="fa-solid fa-diagram-project" aria-hidden="true"></i></span>
+            <div><strong>Ready-made parts</strong><small>From LEDs to sensors and motors.</small></div>
+          </li>
+          <li>
+            <span class="auth-point-icon"><i class="fa-solid fa-users" aria-hidden="true"></i></span>
+            <div><strong>Built for class</strong><small>Assignments, feedback, and progress.</small></div>
+          </li>
+        </ul>
+
+        <p class="auth-aside-foot"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> A safe, school-ready workspace</p>
+      </aside>
+
+      <section class="auth-pane">
+        <div class="auth-mobile-brand">
+          <div class="auth-logo"><i class="fa-solid fa-microchip" aria-hidden="true"></i></div>
+          <div><strong>Arduino Bench</strong><span>Embedded systems classroom</span></div>
+        </div>
+
+        <div class="auth-heading">
+          <p class="auth-kicker" id="authKicker">Welcome back</p>
+          <h1 id="authTitle">Sign in to your classroom</h1>
+          <p id="authSubtitle">Use your school account to continue where you left off.</p>
+        </div>
+
+        <form class="auth-form" id="authForm" autocomplete="on"></form>
+        <p class="auth-switch" id="authSwitch"></p>
+      </section>
     </div>
   </div>
 
@@ -59,6 +107,7 @@
         </div>
       </div>
       <div class="portal-user">
+        <button type="button" class="btn icon-btn theme-toggle" data-theme-toggle aria-label="Color theme" title="Color theme"><i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i></button>
         <span class="role-badge" id="portalRole"></span>
         <span class="portal-user-name" id="portalUserName"></span>
         <button type="button" class="btn" id="logoutBtn"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Sign out</button>
@@ -88,19 +137,20 @@
     <header class="top">
       <div class="brand">
         <div class="brand-row">
+          <span class="brand-logo" aria-hidden="true"><i class="fa-solid fa-microchip"></i></span>
           <h1>Arduino Bench</h1>
           <span class="sync-badge" id="syncBadge" data-mode="local">Local</span>
         </div>
         <div class="sub">Place parts on the bench or breadboard, drag pins to wire, and test in the Workbench.</div>
       </div>
       <div class="tools" role="toolbar" aria-label="Workspace tools">
-        <button class="btn toggle icon-btn" id="tToggleLeft" aria-label="Toggle Parts panel" aria-pressed="true" title="Toggle Parts panel ([)"><i class="fa-solid fa-microchip" aria-hidden="true"></i></button>
+        <button class="btn toggle icon-btn" id="tToggleLeft" aria-label="Toggle Parts panel" aria-pressed="true" title="Toggle Parts panel ([)"><i class="fa-solid fa-cubes-stacked" aria-hidden="true"></i></button>
         <button class="btn toggle icon-btn" id="tToggleRight" aria-label="Toggle Workbench panel" aria-pressed="true" title="Toggle Workbench panel (])"><i class="fa-solid fa-toolbox" aria-hidden="true"></i></button>
         <span class="sep"></span>
         <button class="btn icon-btn" id="tUndo" disabled aria-label="Undo" title="Undo (Ctrl+Z)"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button>
         <button class="btn icon-btn" id="tRedo" disabled aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i></button>
         <span class="sep"></span>
-        <button class="btn icon-btn" id="tRotate" disabled aria-label="Rotate selection" title="Rotate selection (R)"><i class="fa-solid fa-rotate" aria-hidden="true"></i></button>
+        <button class="btn icon-btn" id="tRotate" disabled aria-label="Rotate selection" title="Rotate selection (R)"><i class="fa-solid fa-arrows-spin" aria-hidden="true"></i></button>
         <button class="btn icon-btn" id="tDup" disabled aria-label="Duplicate selection" title="Duplicate selection (D)"><i class="fa-solid fa-copy" aria-hidden="true"></i></button>
         <button class="btn danger icon-btn" id="tDel" disabled aria-label="Delete selection" title="Delete selection (Del)"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
         <span class="sep"></span>
@@ -108,13 +158,15 @@
         <button class="btn icon-btn" id="tZoomIn" aria-label="Zoom in" title="Zoom in"><i class="fa-solid fa-magnifying-glass-plus" aria-hidden="true"></i></button>
         <button class="btn icon-btn" id="tFit" aria-label="Fit workspace to view" title="Fit workspace to view"><i class="fa-solid fa-expand" aria-hidden="true"></i></button>
         <span class="sep"></span>
-        <button class="btn icon-btn" id="tReset" aria-label="Reset scene" title="Reset scene"><i class="fa-solid fa-arrow-rotate-left" aria-hidden="true"></i></button>
+        <button class="btn icon-btn" id="tReset" aria-label="Reset scene" title="Reset scene"><i class="fa-solid fa-broom" aria-hidden="true"></i></button>
+        <span class="sep"></span>
+        <button class="btn icon-btn theme-toggle" data-theme-toggle aria-label="Color theme" title="Color theme"><i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i></button>
       </div>
     </header>
 
     <aside class="palette" aria-label="Parts">
       <div class="panel-head">
-        <h2><i class="fa-solid fa-microchip" aria-hidden="true"></i> Parts</h2>
+        <h2><i class="fa-solid fa-cubes-stacked" aria-hidden="true"></i> Parts</h2>
         <button class="panel-btn" id="collapseLeft" title="Collapse Parts panel ([)" aria-label="Collapse Parts panel" aria-expanded="true"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
       </div>
       <div class="list" id="palette"></div>
@@ -163,7 +215,7 @@
         <p class="hint">Monaco C/C++ with Arduino IntelliSense. Compiles <code>setup()</code> &amp; <code>loop()</code> live.</p>
         <div class="row">
           <button class="btn icon-btn" id="codeCompile" type="button" title="Compile sketch" aria-label="Compile sketch">
-            <i class="fa-solid fa-gears" aria-hidden="true"></i>
+            <i class="fa-solid fa-hammer" aria-hidden="true"></i>
           </button>
           <button class="btn primary icon-btn" id="codeRun" type="button" title="Run sketch (Ctrl+Enter)" aria-label="Run sketch">
             <i class="fa-solid fa-play" aria-hidden="true"></i>
@@ -262,7 +314,7 @@
           <i class="fa-solid fa-wave-square" aria-hidden="true"></i>
         </button>
         <button class="tab dock-launcher-btn" type="button" role="tab" data-dock-tool="output" aria-label="Output" aria-selected="false" aria-pressed="false" aria-controls="paneOutput" title="Open Output">
-          <i class="fa-solid fa-list-ul" aria-hidden="true"></i>
+          <i class="fa-solid fa-file-lines" aria-hidden="true"></i>
         </button>
         <button class="tab dock-launcher-btn" type="button" role="tab" data-dock-tool="libs" aria-label="Libraries" aria-selected="false" aria-pressed="false" aria-controls="paneLibs" title="Open Library Manager">
           <i class="fa-solid fa-book-open" aria-hidden="true"></i>

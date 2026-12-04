@@ -1,11 +1,39 @@
 import { DEFS, WIRE_COLORS } from './parts/index.js';
 import { nearestPin, partBounds, partsInBox, partsOnBoard, pinInfo, snapToBoard, toWorld, wirePoints } from './geometry.js';
+import { pinHelp } from './pin-help.js';
+import { hideTip, showTip } from './tooltip.js';
+import { esc } from './svg-utils.js';
 
 export function bindInteraction({ state, dom, renderer, actions }) {
   const { ws, partsG, floatEl } = dom;
   const ptrs = new Map();
   let pinch = null;
   let spaceHeld = false;
+  let tipKey = '';
+
+  function pinTip(hit, x, y) {
+    const key = `${hit.p}:${hit.i}`;
+    if (key === tipKey) return;
+    tipKey = key;
+    const help = pinHelp(hit.part.type, DEFS[hit.part.type], hit.pin);
+    showTip(`<span class="tip-title">${esc(help.title)}</span><span class="tip-body">${esc(help.text)}</span><span class="tip-meta">${esc(hit.pin.n)} &middot; drag to start a wire</span>`, x, y);
+  }
+
+  function partTip(id, x, y) {
+    const key = `p:${id}`;
+    if (key === tipKey) return;
+    const p = state.partById(id);
+    if (!p) return;
+    tipKey = key;
+    const d = DEFS[p.type];
+    showTip(`<span class="tip-title">${esc(d.name)}</span><span class="tip-body">${esc(d.desc)}</span><span class="tip-meta">Click to select and see details</span>`, x, y);
+  }
+
+  function clearTip() {
+    if (!tipKey) return;
+    tipKey = '';
+    hideTip();
+  }
 
   function wireObs() {
     return state.parts.filter((p) => !DEFS[p.type].isBoard).map((p) => partBounds(p, DEFS));
@@ -32,6 +60,7 @@ export function bindInteraction({ state, dom, renderer, actions }) {
   }
 
   ws.addEventListener('pointerdown', (e) => {
+    clearTip();
     const mouse = e.pointerType === 'mouse';
     if (mouse && e.button !== 0 && e.button !== 1) return;
     if (mouse && e.button === 1) e.preventDefault();
@@ -258,6 +287,8 @@ export function bindInteraction({ state, dom, renderer, actions }) {
       } else if (state.drag.t === 'rewire') {
         state.drag.to = w;
         state.drag.snap = nearestPin(w, 10 / state.view.z, state.parts, state.partById, DEFS);
+        if (state.drag.snap) pinTip(state.drag.snap, e.clientX, e.clientY);
+        else clearTip();
         renderer.renderOver();
         renderer.renderStatus();
       } else if (state.drag.t === 'marquee') {
@@ -269,6 +300,8 @@ export function bindInteraction({ state, dom, renderer, actions }) {
         if (Math.hypot(e.clientX - state.drag.sx, e.clientY - state.drag.sy) > 4) state.drag.moved = true;
         state.drag.to = w;
         state.drag.snap = nearestPin(w, 10 / state.view.z, state.parts, state.partById, DEFS);
+        if (state.drag.snap) pinTip(state.drag.snap, e.clientX, e.clientY);
+        else clearTip();
         renderer.renderOver();
         renderer.renderStatus();
       } else if (state.drag.t === 'pan') {
@@ -289,11 +322,17 @@ export function bindInteraction({ state, dom, renderer, actions }) {
         state.hoverPart = hp;
         renderer.renderOver();
         renderer.renderStatus();
+        if (h) pinTip(h, e.clientX, e.clientY);
+        else if (hp) partTip(hp, e.clientX, e.clientY);
+        else clearTip();
       }
     }
   });
 
+  ws.addEventListener('pointerleave', clearTip);
+
   function endPointer(e) {
+    clearTip();
     ptrs.delete(e.pointerId);
     if (ptrs.size < 2) pinch = null;
     if (!state.drag) return;

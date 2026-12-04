@@ -108,6 +108,7 @@ function applySceneData(data) {
   state.wireCount = data.wireCount;
   if (data.view) state.view = data.view;
   state.sel = null;
+  state._topo = (state._topo || 0) + 1;
   for (const p of state.parts) snapToBoard(p, state.parts, DEFS);
   history.reset(sceneSnapshot());
 }
@@ -120,6 +121,8 @@ const storage = createStorage(DEFS, (mode, text) => {
 const renderer = createRenderer(state, dom);
 
 function save(op) {
+  state._topo = (state._topo || 0) + 1;
+  if (panels) panels.refreshPolarity();
   history.record(sceneSnapshot(), op);
   storage.saveScene({ ...sceneSnapshot(), view: state.view });
   updateHistoryButtons();
@@ -134,6 +137,7 @@ function restore(snap) {
   state.wireCount = snap.wireCount;
   state.sel = null;
   state.drag = null;
+  state._topo = (state._topo || 0) + 1;
   panels.buildProps();
   renderer.render();
   storage.saveScene({ ...snap, view: state.view });

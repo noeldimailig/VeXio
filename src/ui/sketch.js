@@ -382,6 +382,19 @@ export function buildNets(parts, wires, defs) {
     if (p.type === 'resistor') union(`${p.id}:0`, `${p.id}:1`);
   }
 
+  // 5. A slide switch connects COM to NO when closed, or COM to NC when open.
+  for (const p of parts) {
+    if (p.type !== 'switch') continue;
+    union(`${p.id}:0`, p.props?.closed ? `${p.id}:1` : `${p.id}:2`);
+  }
+
+  // 6. A three-position slider connects COM to L, R, or neither in the middle.
+  for (const p of parts) {
+    if (p.type !== 'switch3') continue;
+    if (p.props?.pos === 'left') union(`${p.id}:0`, `${p.id}:1`);
+    else if (p.props?.pos === 'right') union(`${p.id}:0`, `${p.id}:2`);
+  }
+
   const groups = new Map();
   for (const k of parent.keys()) {
     const root = find(k);

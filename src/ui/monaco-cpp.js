@@ -1,5 +1,6 @@
 // Offline Monaco Editor wrapper configured strictly for C/C++ with Arduino IntelliSense.
 import { LIBRARY_CATALOG, CLASS_TO_LIB } from './libraries.js';
+import { resolvedTheme } from './theme.js';
 
 const CPP_DOCS = {
   pinMode: { sig: 'void pinMode(uint8_t pin, uint8_t mode)', doc: 'Configures the specified pin as INPUT, OUTPUT, or INPUT_PULLUP.' },
@@ -362,7 +363,7 @@ export async function createCppEditor(container, { initialValue = '', onChange, 
     editor = monaco.editor.create(container, {
       value,
       language: 'cpp',
-      theme: 'embedsim-dark',
+      theme: resolvedTheme() === 'light' ? 'vs' : 'embedsim-dark',
       automaticLayout: true,
       allowOverflow: false,
       fixedOverflowWidgets: false,
@@ -378,6 +379,9 @@ export async function createCppEditor(container, { initialValue = '', onChange, 
       parameterHints: { enabled: true },
       padding: { top: 8, bottom: 8 }
     });
+
+    const applyTheme = () => monaco.editor.setTheme(resolvedTheme() === 'light' ? 'vs' : 'embedsim-dark');
+    window.addEventListener('arduino-bench:theme', applyTheme);
 
     editor.onDidChangeModelContent(() => {
       value = editor.getValue();

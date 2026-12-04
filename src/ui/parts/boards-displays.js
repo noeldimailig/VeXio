@@ -1,4 +1,4 @@
-import { MONO, esc, pin, hdr, legs } from '../svg-utils.js';
+import { MONO, esc, pin, hdr, legs, sheen } from '../svg-utils.js';
 
 const BOARD = 'M10 0 H372 L390 18 V92 L400 102 V270 L388 282 V300 Q388 315 373 315 H10 Q0 315 0 305 V10 Q0 0 10 0Z';
 const T1 = [['AREF', 'AREF'], ['GND', 'GND'], ['D13', '13'], ['D12', '12'], ['D11 (PWM)', '~11'], ['D10 (PWM)', '~10'], ['D9 (PWM)', '~9'], ['D8', '8']];
@@ -80,15 +80,16 @@ const LCD_NAMES = ['VSS', 'VDD', 'V0', 'RS', 'RW', 'E', 'D0', 'D1', 'D2', 'D3', 
 const lcdPins = LCD_NAMES.map((n, i) => pin(n, 79 + 14 * i, 12));
 
 function lcdArt(p) {
-  const on = !!p.props.light;
+  const on = !!p.props.light && !p._rev && !p._dead;
   const rows = [String(p.props.line1 || '').padEnd(16).slice(0, 16), String(p.props.line2 || '').padEnd(16).slice(0, 16)];
-  let s = '<rect width="368" height="166" rx="5" fill="#1d8f3f" stroke="#126a2b"/><rect x="1" y="1" width="366" height="164" rx="4" fill="none" stroke="rgba(255,255,255,.14)"/>';
+  let s = '<rect width="368" height="166" rx="5" fill="#16a34a" stroke="#0b7a36"/>' + sheen(0, 0, 368, 166, 5) + '<rect x="1" y="1" width="366" height="164" rx="4" fill="none" stroke="rgba(255,255,255,.22)"/>';
   for (const [hx, hy] of [[10, 10], [358, 10], [358, 156], [10, 156]]) {
     s += `<circle cx="${hx}" cy="${hy}" r="6.5" fill="#c9a24a"/><circle cx="${hx}" cy="${hy}" r="3.6" fill="#0c3a1a"/>`;
   }
   lcdPins.forEach((pn, i) => {
     s += `<circle cx="${pn.x}" cy="12" r="3.2" fill="#d8b24f"/><circle cx="${pn.x}" cy="12" r="1.3" fill="#0c3a1a"/>`;
-    s += `<text transform="translate(${pn.x - 1.8} 20) rotate(90)" font-size="5.2" fill="#eaf7ee" ${MONO}>${LCD_NAMES[i]}</text>`;
+    const label = i === 0 ? '−VSS' : i === 1 ? '+VDD' : i === 14 ? '+A' : i === 15 ? '−K' : LCD_NAMES[i];
+    s += `<text transform="translate(${pn.x - 1.8} 20) rotate(90)" font-size="5.2" fill="#eaf7ee" ${MONO}>${label}</text>`;
   });
   s += '<rect x="20" y="34" width="328" height="104" rx="3" fill="url(#gSilver)" stroke="#7c828a"/><rect x="30" y="44" width="308" height="84" rx="2" fill="#12151d"/>';
   s += `<rect x="36" y="50" width="296" height="72" fill="${on ? '#2f66ea' : '#0a1230'}"/>`;
@@ -98,7 +99,7 @@ function lcdArt(p) {
       const y = 55 + r * 34;
       const ch = rows[r][c];
       s += `<rect x="${x}" y="${y}" width="16.4" height="30" fill="${on ? '#4a82ff' : '#10204a'}"/>`;
-      if (ch !== ' ') s += `<text x="${x + 8.2}" y="${y + 22}" text-anchor="middle" font-size="22" fill="${on ? '#f4f8ff' : '#2a4585'}" ${MONO}>${esc(ch)}</text>`;
+      if (ch !== ' ' && !p._rev && !p._dead) s += `<text x="${x + 8.2}" y="${y + 22}" text-anchor="middle" font-size="22" fill="${on ? '#f4f8ff' : '#2a4585'}" ${MONO}>${esc(ch)}</text>`;
     }
   }
   s += `<text x="36" y="154" font-size="8" font-weight="700" fill="#fff" ${MONO}>LCD1602</text><text x="332" y="154" text-anchor="end" font-size="5.5" fill="#d9f3df" ${MONO}>HD44780 · 16x2</text>`;
@@ -109,11 +110,12 @@ const OLED_NAMES = ['GND', 'VCC', 'SCL', 'SDA'];
 const oledPins = OLED_NAMES.map((n, i) => pin(n, 36 + 14 * i, 8));
 
 function oledArt(p) {
-  const on = !!p.props.on;
-  let s = '<rect width="114" height="108" rx="4" fill="#1e53b0" stroke="#123a80"/><rect x="42" y="3" width="32" height="10" rx="1.5" fill="#101318"/>';
+  const on = !!p.props.on && !p._rev && !p._dead;
+  let s = '<rect width="114" height="108" rx="4" fill="#1d5ed8" stroke="#123a80"/>' + sheen(0, 0, 114, 108, 4) + '<rect x="42" y="3" width="32" height="10" rx="1.5" fill="#101318"/>';
   oledPins.forEach((pn, i) => {
     s += `<rect x="${pn.x - 1.6}" y="6.4" width="3.2" height="3.2" fill="#d5b04a"/>`;
-    s += `<text transform="translate(${pn.x - 1.6} 15) rotate(90)" font-size="4.2" fill="#e5efff" ${MONO}>${OLED_NAMES[i]}</text>`;
+    const label = i === 0 ? '−GND' : i === 1 ? '+VCC' : OLED_NAMES[i];
+    s += `<text transform="translate(${pn.x - 1.6} 15) rotate(90)" font-size="4.2" fill="#e5efff" ${MONO}>${label}</text>`;
   });
   s += '<rect x="8" y="26" width="98" height="60" rx="2" fill="#0a0d14" stroke="#2b3550"/><rect x="13" y="31" width="88" height="50" fill="#000"/>';
   if (on) {
@@ -135,11 +137,12 @@ const SEG_MAP = { '0': 'abcdef', '1': 'bc', '2': 'abdeg', '3': 'abcdg', '4': 'bc
 export const DIGITS = [['8', '8'], ['0', '0'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['6', '6'], ['7', '7'], ['9', '9'], ['Dash', '-'], ['Blank', '']];
 
 function segArt(p) {
-  const lit = typeof p._liveSegs === 'string' ? p._liveSegs : (SEG_MAP[p.props.digit] || '');
-  const dpOn = p._liveSegs != null ? p._liveSegs.indexOf('.') >= 0 : !!p.props.dp;
-  const onCol = esc(p.props.color || '#ff3b3b');
+  const off = p._rev || p._dead;
+  const lit = off ? '' : (typeof p._liveSegs === 'string' ? p._liveSegs : (SEG_MAP[p.props.digit] || ''));
+  const dpOn = off ? false : (p._liveSegs != null ? p._liveSegs.indexOf('.') >= 0 : !!p.props.dp);
+  const onCol = esc(p.props.color || '#ff2f2f');
   let s = legs([[2, 0], [16, 0], [30, 0], [44, 0], [58, 0]], 4) + legs([[2, 70], [16, 70], [30, 70], [44, 70], [58, 70]], 66);
-  s += '<rect x="0" y="4" width="60" height="62" rx="3" fill="#15171c" stroke="#000"/><rect x="4" y="7" width="52" height="56" rx="2" fill="#0b0c10"/>';
+  s += '<rect x="0" y="4" width="60" height="62" rx="3" fill="#15171c" stroke="#000"/>' + sheen(0, 4, 60, 62, 3) + '<rect x="4" y="7" width="52" height="56" rx="2" fill="#0b0c10"/>';
   for (const k of Object.keys(SEG_RECTS)) {
     const r = SEG_RECTS[k];
     const on = lit.indexOf(k) >= 0;
@@ -170,11 +173,11 @@ function clockDigits(p) {
 
 function seg4Art(p) {
   const c = clockDigits(p);
-  const ON = esc(p.props.color || '#ff3b3b');
+  const ON = esc(p.props.color || '#ff2f2f');
   const OFF = '#23161a';
   let any = false;
   let s = legs(SEG4_X.map((x) => [x, 73]), 64) + legs(SEG4_X.map((x) => [x, 3]), 8);
-  s += '<rect x="0" y="8" width="150" height="56" rx="3" fill="#15171c" stroke="#000"/><rect x="3" y="11" width="144" height="50" rx="2" fill="#0b0c10"/>';
+  s += '<rect x="0" y="8" width="150" height="56" rx="3" fill="#15171c" stroke="#000"/>' + sheen(0, 8, 150, 56, 3) + '<rect x="3" y="11" width="144" height="50" rx="2" fill="#0b0c10"/>';
   SEG4_OX.forEach((ox, i) => {
     const lit = SEG_MAP[c.txt.charAt(i)] || '';
     if (lit) any = true;
@@ -217,11 +220,11 @@ function buildBreadboard(cols) {
   s += '<rect x="-3" y="54" width="3" height="20" rx="1" fill="#dfe4ec" stroke="#9aa3b4"/><rect x="-3" y="174" width="3" height="20" rx="1" fill="#dfe4ec" stroke="#9aa3b4"/>';
   s += `<rect x="${w}" y="54" width="3" height="20" rx="1" fill="#dfe4ec" stroke="#9aa3b4"/><rect x="${w}" y="174" width="3" height="20" rx="1" fill="#dfe4ec" stroke="#9aa3b4"/>`;
   // rail stripes and divider lines
-  s += `<path d="M18 10 H${w - 18}" stroke="#2b74d8" stroke-width="1.6" stroke-linecap="round"/><path d="M18 39 H${w - 18}" stroke="#dc3c34" stroke-width="1.6" stroke-linecap="round"/>`;
-  s += `<path d="M18 209 H${w - 18}" stroke="#2b74d8" stroke-width="1.6" stroke-linecap="round"/><path d="M18 238 H${w - 18}" stroke="#dc3c34" stroke-width="1.6" stroke-linecap="round"/>`;
+  s += `<path d="M18 10 H${w - 18}" stroke="#2f7fff" stroke-width="1.6" stroke-linecap="round"/><path d="M18 39 H${w - 18}" stroke="#f04438" stroke-width="1.6" stroke-linecap="round"/>`;
+  s += `<path d="M18 209 H${w - 18}" stroke="#2f7fff" stroke-width="1.6" stroke-linecap="round"/><path d="M18 238 H${w - 18}" stroke="#f04438" stroke-width="1.6" stroke-linecap="round"/>`;
   s += `<path d="M8 42 H${w - 8} M8 206 H${w - 8}" stroke="#cfd5e0" stroke-width="1"/>`;
   // rail +/- signs
-  for (const [y, sign, color] of [[20, '-', '#2b74d8'], [34, '+', '#dc3c34'], [218, '-', '#2b74d8'], [232, '+', '#dc3c34']]) {
+  for (const [y, sign, color] of [[20, '-', '#2f7fff'], [34, '+', '#f04438'], [218, '-', '#2f7fff'], [232, '+', '#f04438']]) {
     s += `<text x="12" y="${y}" text-anchor="middle" font-size="8" font-weight="700" fill="${color}" ${MONO}>${sign}</text>`;
     s += `<text x="${w - 12}" y="${y}" text-anchor="middle" font-size="8" font-weight="700" fill="${color}" ${MONO}>${sign}</text>`;
   }
@@ -253,9 +256,9 @@ const BREADBOARD_LARGE = buildBreadboard(63);
 export const BOARD_DISPLAY_DEFS = {
   uno: {
     name: 'Arduino UNO', w: 400, h: 315, bb: [-28, -4, 432, 323], pins: unoPins, art: unoArt,
-    props: { color: '#1f78ad', led: true },
+    props: { color: '#1587c9', led: true },
     fields: [
-      { k: 'color', l: 'Board color', t: 'swatch', o: [['Classic blue', '#1f78ad'], ['Teal', '#128f8c'], ['Black', '#1c2029'], ['Red', '#b02a2f']] },
+      { k: 'color', l: 'Board color', t: 'swatch', o: [['Classic blue', '#1587c9'], ['Teal', '#128f8c'], ['Black', '#1c2029'], ['Red', '#b02a2f']] },
       { k: 'led', l: 'Power LED on', t: 'check' }
     ]
   },
@@ -273,6 +276,7 @@ export const BOARD_DISPLAY_DEFS = {
   },
   lcd: {
     name: 'LCD 1602', w: 368, h: 166, bb: [-4, -4, 372, 170], pins: lcdPins, art: lcdArt,
+    polarity: { pos: [1], neg: [0] },
     props: { line1: 'Hello, UNO!', line2: 'LCD 16x2', light: false },
     fields: [
       { k: 'line1', l: 'Line 1 (16 characters)', t: 'text' },
@@ -282,6 +286,7 @@ export const BOARD_DISPLAY_DEFS = {
   },
   oled: {
     name: 'OLED 0.96"', w: 114, h: 108, bb: [-4, -4, 118, 112], pins: oledPins, art: oledArt,
+    polarity: { pos: [1], neg: [0] },
     props: { line1: 'Hello', line2: 'OLED', on: false },
     fields: [
       { k: 'line1', l: 'Line 1 (10 characters)', t: 'text' },
@@ -291,19 +296,20 @@ export const BOARD_DISPLAY_DEFS = {
   },
   seg: {
     name: '7-segment', w: 60, h: 74, bb: [-4, -4, 64, 74], pins: segPins, art: segArt,
-    props: { digit: '8', dp: false, color: '#ff3b3b' },
+    polarity: { neg: [2, 7], common: 'cathode' },
+    props: { digit: '8', dp: false, color: '#ff2f2f' },
     fields: [
       { k: 'digit', l: 'Digit shown', t: 'select', o: DIGITS },
-      { k: 'color', l: 'LED color', t: 'swatch', o: [['Red', '#ff3b3b'], ['Green', '#2ec866'], ['Blue', '#3cb6f4'], ['Amber', '#f59e0b']] },
+      { k: 'color', l: 'LED color', t: 'swatch', o: [['Red', '#ff2f2f'], ['Green', '#17c964'], ['Blue', '#2f8bff'], ['Amber', '#ffab00']] },
       { k: 'dp', l: 'Decimal point on', t: 'check' }
     ]
   },
   seg4: {
     name: '4-digit clock', w: 150, h: 72, bb: [-4, -4, 154, 76], pins: seg4Pins, art: seg4Art,
-    props: { live: true, text: '1234', colon: true, color: '#ff3b3b' },
+    props: { live: true, text: '1234', colon: true, color: '#ff2f2f' },
     fields: [
       { k: 'live', l: 'Live clock (shows the current time)', t: 'check' },
-      { k: 'color', l: 'LED color', t: 'swatch', o: [['Red', '#ff3b3b'], ['Green', '#2ec866'], ['Blue', '#3cb6f4'], ['Amber', '#f59e0b']] },
+      { k: 'color', l: 'LED color', t: 'swatch', o: [['Red', '#ff2f2f'], ['Green', '#17c964'], ['Blue', '#2f8bff'], ['Amber', '#ffab00']] },
       { k: 'text', l: 'Digits when not live (4)', t: 'text', max: 4 },
       { k: 'colon', l: 'Colon on when not live', t: 'check' }
     ]

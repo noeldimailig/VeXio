@@ -1,4 +1,9 @@
 import { initPortal } from './portal.js';
+import { initTheme } from './theme.js';
+import { initTooltips } from './tooltip.js';
+
+initTheme();
+initTooltips();
 
 initPortal().catch((error) => {
   console.error('Unable to start Arduino Bench:', error);
