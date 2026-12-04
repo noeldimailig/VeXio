@@ -347,6 +347,10 @@ export async function createCppEditor(container, { initialValue = '', onChange, 
     layout() {
       if (editor) editor.layout();
     },
+    setReadOnly(readOnly) {
+      fallback.readOnly = !!readOnly;
+      if (editor) editor.updateOptions({ readOnly: !!readOnly });
+    },
     isMonaco: () => !!editor
   };
 

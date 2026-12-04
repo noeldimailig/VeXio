@@ -1,6 +1,7 @@
 import { DEFS, WIRE_COLORS } from './parts/index.js';
 import { esc } from './svg-utils.js';
 import { partBounds, pinInfo, roundedPath, wirePath, wirePoints } from './geometry.js';
+import { icon } from './icons.js';
 
 export function createRenderer(state, dom) {
   const { ws, world, partsG, wiresG, over, canvas, statusEl, floatEl, btnRotate, btnDup, btnDel } = dom;
@@ -28,11 +29,11 @@ export function createRenderer(state, dom) {
     const p = picked.length === 1 ? picked[0] : null;
     const d = p ? DEFS[p.type] : null;
     floatEl.innerHTML = `<span class="fn">${p ? d.name : `${picked.length} parts`}</span>` +
-      (p && d.click ? `<button class="fbtn primary" data-fa="click">${d.act}</button>` : '') +
-      (p ? '<button class="fbtn" data-fa="props">Props</button>' : '') +
-      '<button class="fbtn" data-fa="rotate">Rotate</button>' +
-      '<button class="fbtn" data-fa="dup">Copy</button>' +
-      '<button class="fbtn danger" data-fa="del">Delete</button>';
+      (p && d.click ? `<button class="fbtn primary" data-fa="click" aria-label="${esc(d.act)}" title="${esc(d.act)}">${d.act}</button>` : '') +
+      (p ? `<button class="fbtn" data-fa="props" aria-label="Show properties" title="Show properties">${icon('sliders')}</button>` : '') +
+      `<button class="fbtn" data-fa="rotate" aria-label="Rotate" title="Rotate">${icon('rotate')}</button>` +
+      `<button class="fbtn" data-fa="dup" aria-label="Copy" title="Copy">${icon('copy')}</button>` +
+      `<button class="fbtn danger" data-fa="del" aria-label="Delete" title="Delete">${icon('trash-can')}</button>`;
     floatEl.hidden = false;
     let b = partBounds(picked[0], DEFS);
     for (const q of picked.slice(1)) {

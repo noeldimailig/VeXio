@@ -1,7 +1,7 @@
 {
   "name": "embedsim",
   "version": "1.0.0",
-  "description": "Cycle-accurate ATmega328P Arduino Bench circuit workspace with SQLite persistence",
+  "description": "Arduino Bench classroom circuit simulator with better-auth and PostgreSQL",
   "type": "module",
   "private": true,
   "engines": {
@@ -15,10 +15,19 @@
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@fortawesome/fontawesome-free": "^7.3.1",
+    "better-auth": "^1.7.29",
+    "dotenv": "^18.0.10",
     "JSCPP": "^2.0.9",
-    "monaco-editor": "^0.58.0"
+    "kysely": "^0.29.9",
+    "monaco-editor": "^0.58.0",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "vite": "^8.4.1"
+  },
+  "overrides": {
+    "dompurify": "^3.5.1"
   }
 }

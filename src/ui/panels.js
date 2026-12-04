@@ -2,6 +2,7 @@ import { DEFS, ORDER, WIRE_COLORS } from './parts/index.js';
 import { RES_COL, bandsFromOhms, ohmsFromBands, formatOhms } from './parts/outputs-power.js';
 import { esc } from './svg-utils.js';
 import { pinInfo } from './geometry.js';
+import { icon } from './icons.js';
 import {
     DEFAULT_SKETCH,
     SKETCH_PRESETS,
@@ -37,6 +38,10 @@ const BAND_TOLS = ['d', 'n', 'r', 's'];
 
 function clamp(v, min, max) {
     return Math.max(min, Math.min(max, Math.round(v)));
+}
+
+function actionButton(iconName, label, action, className = 'btn') {
+    return `<button type="button" class="${className}" data-act="${action}" aria-label="${label}" title="${label}">${icon(iconName)}</button>`;
 }
 
 function resistorUnit(ohms) {
@@ -117,6 +122,7 @@ export function createPanels({ state, dom, storage, actions, renderer, onLayoutC
         reopenLeft, reopenRight, toggleLeft, toggleRight
     } = dom;
 
+    const rightPanelEl = document.querySelector('.props');
     let layout = storage.loadPrefs(DEFAULT_LAYOUT);
     let inspectorHidden = false;
     let lastSelKey = '';
@@ -215,7 +221,7 @@ export function createPanels({ state, dom, storage, actions, renderer, onLayoutC
         layout = clampLayout(layout);
         appEl.style.setProperty('--left-w', `${layout.leftW}px`);
         appEl.style.setProperty('--right-w', `${layout.rightW}px`);
-        appEl.style.setProperty('--dock-height', `${layout.dockHeight}px`);
+        rightPanelEl.style.setProperty('--dock-height', `${layout.dockHeight}px`);
         appEl.classList.toggle('left-collapsed', layout.leftCollapsed);
         appEl.classList.toggle('right-collapsed', layout.rightCollapsed);
 
@@ -299,13 +305,17 @@ export function createPanels({ state, dom, storage, actions, renderer, onLayoutC
 
     function renderDock() {
         const visible = dockVisible && openDockTools.size > 0;
+        if (visible) {
+            layout.dockHeight = clamp(layout.dockHeight, 130, maxDockHeight());
+            rightPanelEl.style.setProperty('--dock-height', `${layout.dockHeight}px`);
+            dockResizer.setAttribute('aria-valuenow', String(layout.dockHeight));
+        }
         toolDockEl.hidden = !visible;
         dockResizer.hidden = !visible;
-        appEl.classList.toggle('has-dock', visible);
+        rightPanelEl.classList.toggle('has-dock', visible);
         dockPinBtn.setAttribute('aria-pressed', String(layout.dockPinned));
-        dockPinBtn.setAttribute('aria-label', layout.dockPinned ? 'Pinned' : 'Auto-hide');
+        dockPinBtn.setAttribute('aria-label', layout.dockPinned ? 'Enable auto-hide' : 'Pin tool window');
         dockPinBtn.title = layout.dockPinned ? 'Pinned: click to enable auto-hide' : 'Auto-hide: click to pin';
-        dockPinBtn.textContent = layout.dockPinned ? 'Pin' : 'Auto';
 
         for (const name of DOCK_TOOLS) {
             const selected = visible && name === activeDock;
@@ -315,7 +325,10 @@ export function createPanels({ state, dom, storage, actions, renderer, onLayoutC
         }
 
         const titles = { serial: 'Serial Monitor', scope: 'Oscilloscope', output: 'Output', libs: 'Libraries' };
-        dockTitleEl.textContent = visible ? titles[activeDock] : 'Tool Window';
+        const titleIcons = { serial: 'terminal', scope: 'wave-square', output: 'list-ul', libs: 'book-open' };
+        dockTitleEl.innerHTML = visible
+            ? `${icon(titleIcons[activeDock])}<span>${titles[activeDock]}</span>`
+            : `${icon('window-maximize')}<span>Tool Window</span>`;
         if (visible && activeDock === 'output') {
             delete dockLauncherEls.output.dataset.alert;
             dockLauncherEls.output.setAttribute('aria-label', 'Output');
@@ -395,10 +408,13 @@ export function createPanels({ state, dom, storage, actions, renderer, onLayoutC
     });
     dockResizer.addEventListener('pointermove', (e) => {
         if (!dockDrag) return;
-        const maxHeight = Math.max(130, Math.min(420, appEl.clientHeight - 320));
+        const maxHeight = maxDockHeight();
         layout.dockHeight = clamp(dockDrag.startHeight + dockDrag.startY - e.clientY, 130, maxHeight);
         applyLayout(false);
     });
+    function maxDockHeight() {
+        return Math.max(130, Math.min(420, rightPanelEl.clientHeight - 430));
+    }
     const stopDockResize = (e) => {
         if (!dockDrag) return;
         dockDrag = null;
@@ -412,8 +428,7 @@ export function createPanels({ state, dom, storage, actions, renderer, onLayoutC
         if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
         e.preventDefault();
         const step = e.shiftKey ? 40 : 16;
-        const maxHeight = Math.max(130, Math.min(420, appEl.clientHeight - 320));
-        layout.dockHeight = clamp(layout.dockHeight + (e.key === 'ArrowUp' ? step : -step), 130, maxHeight);
+        layout.dockHeight = clamp(layout.dockHeight + (e.key === 'ArrowUp' ? step : -step), 130, maxDockHeight());
         applyLayout(true);
     });
     dockResizer.addEventListener('dblclick', () => {
@@ -512,8 +527,8 @@ export function createPanels({ state, dom, storage, actions, renderer, onLayoutC
                 `<div class="lib-parts">Parts: ${esc(lib.parts.join(', '))}</div>` +
                 `<div class="row">` +
                 (isInst
-                    ? `<button class="btn primary" type="button" data-lib-ex="${lib.id}">Use Example</button><button class="btn danger" type="button" data-lib-un="${lib.id}">Uninstall</button>`
-                    : `<button class="btn primary" type="button" data-lib-in="${lib.id}">Download &amp; Install</button>`) +
+                    ? `<button class="btn primary" type="button" data-lib-ex="${lib.id}" title="Use ${esc(lib.name)} example"><i class="fa-solid fa-code" aria-hidden="true"></i> Use Example</button><button class="btn danger" type="button" data-lib-un="${lib.id}" title="Uninstall ${esc(lib.name)}"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Uninstall</button>`
+                    : `<button class="btn primary" type="button" data-lib-in="${lib.id}" title="Download and install ${esc(lib.name)}"><i class="fa-solid fa-download" aria-hidden="true"></i> Download &amp; Install</button>`) +
                 `</div></div>`;
         }).join('') : '<p class="hint">No matching libraries found.</p>';
     }
@@ -835,13 +850,23 @@ export function createPanels({ state, dom, storage, actions, renderer, onLayoutC
 
     scopePauseBtn.addEventListener('click', () => {
         scopePaused = !scopePaused;
-        scopePauseBtn.textContent = scopePaused ? 'Resume' : 'Pause';
+        const label = scopePaused ? 'Resume oscilloscope' : 'Pause oscilloscope';
+        scopePauseBtn.innerHTML = icon(scopePaused ? 'play' : 'pause');
+        scopePauseBtn.setAttribute('aria-label', label);
+        scopePauseBtn.title = label;
     });
 
     presetEl.innerHTML = '<option value="">Examples…</option>' +
         Object.entries(SKETCH_PRESETS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('');
 
     const initialCode = storage.loadSketch(DEFAULT_SKETCH);
+    let pendingSketch = null;
+    let pendingReadOnly = null;
+    let editorReadyResolve;
+    const editorReady = new Promise((resolve) => {
+        editorReadyResolve = resolve;
+    });
+
     createCppEditor(sketchEl, {
         initialValue: initialCode,
         getInstalledHeaders: installedHeaderSet,
@@ -853,7 +878,16 @@ export function createPanels({ state, dom, storage, actions, renderer, onLayoutC
         onRun: () => startSim('run')
     }).then((ed) => {
         codeEditor = ed;
+        if (pendingSketch != null) {
+            ed.setValue(pendingSketch);
+            pendingSketch = null;
+        }
+        if (pendingReadOnly != null) {
+            ed.setReadOnly(pendingReadOnly);
+            pendingReadOnly = null;
+        }
         lintSketch(ed.getValue());
+        editorReadyResolve(ed);
     });
 
     renderLibs();
@@ -956,7 +990,7 @@ export function createPanels({ state, dom, storage, actions, renderer, onLayoutC
             inspectorTitleEl.textContent = 'Selection';
             propsEl.innerHTML = `<p class="name">${state.sel.ids.length} parts selected</p>` +
                 '<p class="hint">Drag any selected part to move them together. Shift-click to add or remove.</p>' +
-                '<div class="row"><button class="btn" data-act="rotate">Rotate</button><button class="btn" data-act="dup">Duplicate</button><button class="btn danger" data-act="del">Delete</button></div>';
+                `<div class="row">${actionButton('rotate', 'Rotate', 'rotate')}${actionButton('copy', 'Duplicate', 'dup')}${actionButton('trash-can', 'Delete', 'del', 'btn danger')}</div>`;
             return;
         }
         if (state.sel.k === 'part') {
@@ -967,8 +1001,8 @@ export function createPanels({ state, dom, storage, actions, renderer, onLayoutC
             propsEl.innerHTML = `<p class="name">${d.name}</p>` +
                 (d.fields.length ? d.fields.map((f) => fieldHTML(f, p)).join('') : '<p class="hint">Wire pins to connect this part in your circuit.</p>') +
                 `<div class="row">` +
-                (d.click ? `<button class="btn primary" data-act="click">${d.act}</button>` : '') +
-                `<button class="btn" data-act="rotate">Rotate</button><button class="btn" data-act="dup">Copy</button><button class="btn danger" data-act="del">Delete</button></div>`;
+                (d.click ? `<button class="btn primary" type="button" data-act="click" aria-label="${esc(d.act)}" title="${esc(d.act)}"><i class="fa-solid fa-hand-pointer" aria-hidden="true"></i> ${esc(d.act)}</button>` : '') +
+                `${actionButton('rotate', 'Rotate', 'rotate')}${actionButton('copy', 'Copy', 'dup')}${actionButton('trash-can', 'Delete', 'del', 'btn danger')}</div>`;
             return;
         }
         const w = state.wires.find((x) => x.id === state.sel.id);
@@ -978,11 +1012,11 @@ export function createPanels({ state, dom, storage, actions, renderer, onLayoutC
         const hasCustom = Array.isArray(w.pts) && w.pts.length > 0;
         inspectorTitleEl.textContent = 'Wire';
         propsEl.innerHTML = `<p class="ends">${esc(DEFS[A.part.type].name)} <span>&middot;</span> ${esc(A.pin.n)}<br><span>to</span><br>${esc(DEFS[B.part.type].name)} <span>&middot;</span> ${esc(B.pin.n)}</p>` +
-            `<label>Color</label><div class="swatches">${WIRE_COLORS.map((c) => `<button type="button" class="sw" style="background:${c}" data-wc="${c}" aria-label="Wire color ${c}" aria-pressed="${c === w.color}"></button>`).join('')}</div>` +
+            `<label>Color</label><div class="swatches">${WIRE_COLORS.map((c) => `<button type="button" class="sw" style="background:${c}" data-wc="${c}" aria-label="Wire color ${c}" title="Wire color ${c}" aria-pressed="${c === w.color}"></button>`).join('')}</div>` +
             '<p class="hint">Drag endpoints to reconnect or drop on empty space to disconnect. Drag corner handles or any wire segment (or double-click) to reshape.</p>' +
             `<div class="row">` +
-            (hasCustom ? '<button class="btn" data-act="resetWire">Auto-route</button>' : '') +
-            '<button class="btn danger" data-act="del">Disconnect</button></div>';
+            (hasCustom ? actionButton('route', 'Auto-route wire', 'resetWire') : '') +
+            `${actionButton('link-slash', 'Disconnect wire', 'del', 'btn danger')}</div>`;
     }
 
     propsEl.addEventListener('click', (e) => {
@@ -1085,6 +1119,31 @@ export function createPanels({ state, dom, storage, actions, renderer, onLayoutC
         showInspector,
         showTab,
         log,
+        setSketch(code) {
+            stopSim(true);
+            if (codeEditor) {
+                codeEditor.setValue(code);
+                lintSketch(code);
+            } else {
+                pendingSketch = code;
+            }
+            storage.saveSketch(code);
+            setCodeStatus('Ready');
+        },
+        getSketch() {
+            return codeEditor ? codeEditor.getValue() : '';
+        },
+        setReadOnly(readOnly) {
+            if (codeEditor) codeEditor.setReadOnly(readOnly);
+            else pendingReadOnly = !!readOnly;
+        },
+        whenEditorReady() {
+            return editorReady;
+        },
+        stopSimulation() {
+            stopSim(true);
+            setCodeStatus('Stopped');
+        },
         applyLayout: () => applyLayout(false)
     };
 }

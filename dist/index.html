@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Arduino Bench</title>
-  <script type="module" crossorigin src="/assets/index-BtDYWU5g.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/index-Bg4dM8Vo.css">
+  <script type="module" crossorigin src="/assets/index-B0TGibUY.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-BEv4n_bF.css">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -26,38 +26,96 @@
     </defs>
   </svg>
 
-  <div class="app" id="app">
+  <div class="boot-screen" id="bootScreen">
+    <div class="boot-logo"><i class="fa-solid fa-microchip" aria-hidden="true"></i></div>
+    <p>Loading Arduino Bench…</p>
+  </div>
+
+  <div class="auth-shell" id="authView" hidden>
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="auth-logo"><i class="fa-solid fa-microchip" aria-hidden="true"></i></div>
+        <div>
+          <h1>Arduino Bench</h1>
+          <p>Embedded systems classroom simulator</p>
+        </div>
+      </div>
+      <div class="auth-tabs" role="tablist" aria-label="Authentication">
+        <button type="button" class="auth-tab active" data-auth-tab="signin" role="tab" aria-selected="true">Sign in</button>
+        <button type="button" class="auth-tab" data-auth-tab="signup" role="tab" aria-selected="false">Create account</button>
+      </div>
+      <form class="auth-form" id="authForm" autocomplete="on"></form>
+      <p class="auth-note" id="authNote">Use your school account to enter the classroom.</p>
+    </div>
+  </div>
+
+  <div class="portal" id="portalView" hidden>
+    <header class="portal-top">
+      <div class="portal-brand">
+        <div class="auth-logo small"><i class="fa-solid fa-microchip" aria-hidden="true"></i></div>
+        <div>
+          <strong>Arduino Bench</strong>
+          <span>Classroom</span>
+        </div>
+      </div>
+      <div class="portal-user">
+        <span class="role-badge" id="portalRole"></span>
+        <span class="portal-user-name" id="portalUserName"></span>
+        <button type="button" class="btn" id="logoutBtn"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Sign out</button>
+      </div>
+    </header>
+    <nav class="portal-nav" id="portalNav" aria-label="Portal sections"></nav>
+    <main class="portal-main" id="portalMain" tabindex="-1"></main>
+  </div>
+
+  <div class="toast-host" id="toastHost" aria-live="polite"></div>
+  <div class="modal-host" id="modalHost" hidden></div>
+
+  <div class="workspace-bar" id="workspaceBar" hidden>
+    <button type="button" class="btn" id="workspaceBack"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Classroom</button>
+    <div class="workspace-bar-title">
+      <strong id="workspaceMode">Playground</strong>
+      <span id="workspaceSubtitle">Practice circuit and sketch simulation</span>
+    </div>
+    <div class="workspace-bar-right">
+      <span class="workspace-save" id="workspaceSave"></span>
+      <span class="workspace-timer" id="workspaceTimer" hidden></span>
+      <button type="button" class="btn primary" id="workspaceSubmit" hidden><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Submit</button>
+    </div>
+  </div>
+
+  <div class="app" id="app" hidden>
     <header class="top">
       <div class="brand">
         <div class="brand-row">
           <h1>Arduino Bench</h1>
           <span class="sync-badge" id="syncBadge" data-mode="local">Local</span>
         </div>
-        <div class="sub">Place parts on the bench or breadboard, drag pins to wire, and test with the right-hand lab tools.</div>
+        <div class="sub">Place parts on the bench or breadboard, drag pins to wire, and test in the Workbench.</div>
       </div>
       <div class="tools" role="toolbar" aria-label="Workspace tools">
-        <button class="btn toggle" id="tToggleLeft" aria-pressed="true" title="Toggle Parts panel ([)">Parts <kbd>[</kbd></button>
-        <button class="btn toggle" id="tToggleRight" aria-pressed="true" title="Toggle Lab Tools panel (])">Lab <kbd>]</kbd></button>
+        <button class="btn toggle icon-btn" id="tToggleLeft" aria-label="Toggle Parts panel" aria-pressed="true" title="Toggle Parts panel ([)"><i class="fa-solid fa-microchip" aria-hidden="true"></i></button>
+        <button class="btn toggle icon-btn" id="tToggleRight" aria-label="Toggle Workbench panel" aria-pressed="true" title="Toggle Workbench panel (])"><i class="fa-solid fa-toolbox" aria-hidden="true"></i></button>
         <span class="sep"></span>
-        <button class="btn" id="tUndo" disabled title="Undo (Ctrl+Z)">Undo</button>
-        <button class="btn" id="tRedo" disabled title="Redo (Ctrl+Shift+Z)">Redo</button>
+        <button class="btn icon-btn" id="tUndo" disabled aria-label="Undo" title="Undo (Ctrl+Z)"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button>
+        <button class="btn icon-btn" id="tRedo" disabled aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i></button>
         <span class="sep"></span>
-        <button class="btn" id="tRotate" disabled>Rotate <kbd>R</kbd></button>
-        <button class="btn" id="tDup" disabled>Duplicate <kbd>D</kbd></button>
-        <button class="btn danger" id="tDel" disabled>Delete <kbd>Del</kbd></button>
+        <button class="btn icon-btn" id="tRotate" disabled aria-label="Rotate selection" title="Rotate selection (R)"><i class="fa-solid fa-rotate" aria-hidden="true"></i></button>
+        <button class="btn icon-btn" id="tDup" disabled aria-label="Duplicate selection" title="Duplicate selection (D)"><i class="fa-solid fa-copy" aria-hidden="true"></i></button>
+        <button class="btn danger icon-btn" id="tDel" disabled aria-label="Delete selection" title="Delete selection (Del)"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
         <span class="sep"></span>
-        <button class="btn" id="tZoomOut" aria-label="Zoom out">&minus;</button>
-        <button class="btn" id="tZoomIn" aria-label="Zoom in">+</button>
-        <button class="btn" id="tFit">Fit</button>
+        <button class="btn icon-btn" id="tZoomOut" aria-label="Zoom out" title="Zoom out"><i class="fa-solid fa-magnifying-glass-minus" aria-hidden="true"></i></button>
+        <button class="btn icon-btn" id="tZoomIn" aria-label="Zoom in" title="Zoom in"><i class="fa-solid fa-magnifying-glass-plus" aria-hidden="true"></i></button>
+        <button class="btn icon-btn" id="tFit" aria-label="Fit workspace to view" title="Fit workspace to view"><i class="fa-solid fa-expand" aria-hidden="true"></i></button>
         <span class="sep"></span>
-        <button class="btn" id="tReset">Reset scene</button>
+        <button class="btn icon-btn" id="tReset" aria-label="Reset scene" title="Reset scene"><i class="fa-solid fa-arrow-rotate-left" aria-hidden="true"></i></button>
       </div>
     </header>
 
     <aside class="palette" aria-label="Parts">
       <div class="panel-head">
-        <h2>Parts</h2>
-        <button class="panel-btn" id="collapseLeft" title="Collapse Parts panel ([)" aria-label="Collapse Parts panel" aria-expanded="true">&laquo;</button>
+        <h2><i class="fa-solid fa-microchip" aria-hidden="true"></i> Parts</h2>
+        <button class="panel-btn" id="collapseLeft" title="Collapse Parts panel ([)" aria-label="Collapse Parts panel" aria-expanded="true"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
       </div>
       <div class="list" id="palette"></div>
       <p class="hint">Click a part to add it to the middle of the canvas.</p>
@@ -66,8 +124,8 @@
     <div class="splitter" id="resLeft" role="separator" aria-orientation="vertical" aria-label="Resize Parts panel" aria-valuemin="140" aria-valuemax="460" aria-valuenow="220" tabindex="0" title="Drag to resize, double-click to reset"></div>
 
     <main class="canvas" id="canvas">
-      <button class="reopen-tab left" id="reopenLeft" hidden title="Show Parts panel ([)" aria-label="Show Parts panel">Parts &rsaquo;</button>
-      <button class="reopen-tab right" id="reopenRight" hidden title="Show Lab Tools panel (])" aria-label="Show Lab Tools panel">&lsaquo; Lab</button>
+      <button class="reopen-tab left icon-btn" id="reopenLeft" hidden title="Show Parts panel ([)" aria-label="Show Parts panel"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+      <button class="reopen-tab right icon-btn" id="reopenRight" hidden title="Show Workbench panel (])" aria-label="Show Workbench panel"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
       <svg id="ws" role="application" aria-label="Circuit workspace">
         <g id="world">
           <g id="partsG"></g>
@@ -78,7 +136,7 @@
       <section class="inspector" id="inspector" aria-label="Selected component properties" aria-live="polite" hidden>
         <div class="panel-head">
           <h2 id="inspectorTitle">Inspector</h2>
-          <button class="panel-btn" id="inspectorClose" title="Hide inspector" aria-label="Hide inspector">&times;</button>
+          <button class="panel-btn" id="inspectorClose" title="Hide inspector" aria-label="Hide inspector"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
         </div>
         <div class="props-body" id="props"></div>
       </section>
@@ -86,108 +144,131 @@
       <div class="float" id="float" hidden></div>
     </main>
 
-    <div class="splitter" id="resRight" role="separator" aria-orientation="vertical" aria-label="Resize Lab Tools panel" aria-valuemin="220" aria-valuemax="540" aria-valuenow="300" tabindex="0" title="Drag to resize, double-click to reset"></div>
+    <div class="splitter" id="resRight" role="separator" aria-orientation="vertical" aria-label="Resize Workbench panel" aria-valuemin="220" aria-valuemax="540" aria-valuenow="300" tabindex="0" title="Drag to resize, double-click to reset"></div>
 
-    <aside class="props" aria-label="Code editor">
+    <aside class="props" aria-label="Workbench">
       <div class="panel-head">
-        <h2>Code Editor</h2>
-        <button class="panel-btn" id="collapseRight" title="Collapse Lab Tools panel (])" aria-label="Collapse Lab Tools panel" aria-expanded="true">&raquo;</button>
+        <h2><i class="fa-solid fa-toolbox" aria-hidden="true"></i> Workbench</h2>
+        <button class="panel-btn" id="collapseRight" title="Collapse Workbench panel (])" aria-label="Collapse Workbench panel" aria-expanded="true">
+          <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+        </button>
       </div>
-      <div class="tabpane" id="paneCode" role="tabpanel" aria-label="Code editor">
+      <div class="tabpane code-window" id="paneCode" role="tabpanel" aria-label="Code Editor window">
         <div class="tool-row">
+          <span class="code-window-name"><i class="fa-solid fa-code" aria-hidden="true"></i>Code Editor</span>
           <select id="codePreset" aria-label="Code example template"></select>
           <span class="lang-pill" title="C/C++ only with IntelliSense">C/C++</span>
         </div>
         <div id="sketch" class="sketch-host" aria-label="C/C++ Sketch Editor"></div>
         <p class="hint">Monaco C/C++ with Arduino IntelliSense. Compiles <code>setup()</code> &amp; <code>loop()</code> live.</p>
         <div class="row">
-          <button class="btn" id="codeCompile" type="button" title="Compile sketch">Compile</button>
-          <button class="btn primary" id="codeRun" type="button" title="Run sketch (Ctrl+Enter)">Run</button>
-          <button class="btn" id="codeStop" type="button" disabled>Stop</button>
-          <button class="btn" id="codeReset" type="button">Reset</button>
+          <button class="btn icon-btn" id="codeCompile" type="button" title="Compile sketch" aria-label="Compile sketch">
+            <i class="fa-solid fa-gears" aria-hidden="true"></i>
+          </button>
+          <button class="btn primary icon-btn" id="codeRun" type="button" title="Run sketch (Ctrl+Enter)" aria-label="Run sketch">
+            <i class="fa-solid fa-play" aria-hidden="true"></i>
+          </button>
+          <button class="btn icon-btn" id="codeStop" type="button" title="Stop simulation" aria-label="Stop simulation" disabled>
+            <i class="fa-solid fa-stop" aria-hidden="true"></i>
+          </button>
+          <button class="btn icon-btn" id="codeReset" type="button" title="Reset sketch to the Blink example" aria-label="Reset sketch">
+            <i class="fa-solid fa-arrow-rotate-left" aria-hidden="true"></i>
+          </button>
           <span class="code-status" id="codeStatus" role="status" aria-live="polite"></span>
         </div>
       </div>
-    </aside>
 
-    <div class="dock-resizer" id="dockResizer" role="separator" aria-orientation="horizontal" aria-label="Resize docked tool window" aria-valuemin="130" aria-valuemax="420" aria-valuenow="200" tabindex="0" title="Drag to resize docked window" hidden></div>
-    <section class="tool-dock" id="toolDock" aria-label="Docked lab window" hidden>
-      <div class="tool-dock-content">
-        <div class="tool-dock-head">
-          <h2 id="dockTitle">Tool Window</h2>
-          <div class="tool-dock-actions">
-            <button class="panel-btn dock-pin" id="dockPin" type="button" aria-label="Pinned" aria-pressed="true" title="Pinned: click to enable auto-hide">Pin</button>
-            <button class="panel-btn" id="dockClose" type="button" aria-label="Close active tool window" title="Close active tool window">&times;</button>
+      <div class="dock-resizer" id="dockResizer" role="separator" aria-orientation="horizontal" aria-label="Resize docked tool window" aria-valuemin="130" aria-valuemax="420" aria-valuenow="200" tabindex="0" title="Drag to resize docked window" hidden></div>
+      <section class="tool-dock" id="toolDock" aria-label="Docked lab window" hidden>
+        <div class="tool-dock-content">
+          <div class="tool-dock-head">
+            <h2 id="dockTitle">Tool Window</h2>
+            <div class="tool-dock-actions">
+              <button class="panel-btn dock-pin" id="dockPin" type="button" aria-label="Enable auto-hide" aria-pressed="true" title="Pinned: click to enable auto-hide">
+                <i class="fa-solid fa-thumbtack" aria-hidden="true"></i>
+              </button>
+              <button class="panel-btn" id="dockClose" type="button" aria-label="Close active tool window" title="Close active tool window">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+          <div class="tabpane" id="paneSerial" role="tabpanel" aria-label="Serial monitor" hidden>
+            <div class="tool-row">
+              <select id="serialBaud" aria-label="Baud rate">
+                <option value="4800">4800 baud</option>
+                <option value="9600" selected>9600 baud</option>
+                <option value="19200">19200 baud</option>
+                <option value="38400">38400 baud</option>
+                <option value="57600">57600 baud</option>
+                <option value="115200">115200 baud</option>
+              </select>
+              <label class="inline-chk"><input type="checkbox" id="serialTime"> Time</label>
+            </div>
+            <div class="serial-status" id="serialStatus" hidden></div>
+            <div class="serial" id="serialLog" aria-live="polite"></div>
+            <form class="serial-send" id="serialForm">
+              <input id="serialInput" placeholder="Send a line…" autocomplete="off" aria-label="Serial input">
+              <button class="btn icon-btn" type="submit" aria-label="Send serial message" title="Send serial message"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i></button>
+            </form>
+            <div class="row"><button class="btn icon-btn" id="serialClear" type="button" aria-label="Clear serial monitor" title="Clear serial monitor"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button></div>
+          </div>
+          <div class="tabpane" id="paneScope" role="tabpanel" aria-label="Oscilloscope" hidden>
+            <div class="tool-row">
+              <select id="scopeSrc" aria-label="Signal channel">
+                <option value="auto" selected>Auto (Active signal)</option>
+                <option value="pot">Potentiometer (V)</option>
+                <option value="buzzer">Buzzer (Square wave)</option>
+                <option value="d13">Arduino D13</option>
+                <option value="d9">Arduino PWM ~9</option>
+                <option value="battery">Battery DC</option>
+              </select>
+              <select id="scopeRate" aria-label="Timebase">
+                <option value="1">1x</option>
+                <option value="2" selected>2x</option>
+                <option value="4">4x</option>
+              </select>
+              <button class="btn icon-btn" id="scopePause" type="button" aria-label="Pause oscilloscope" title="Pause oscilloscope"><i class="fa-solid fa-pause" aria-hidden="true"></i></button>
+            </div>
+            <canvas id="scope" width="260" height="170" aria-label="Oscilloscope trace"></canvas>
+            <div class="scope-stats" id="scopeStats">0.00 V · 0 Hz</div>
+            <p class="hint" id="scopeHint">Connect or add a potentiometer, buzzer, or run a sketch.</p>
+          </div>
+          <div class="tabpane" id="paneOutput" role="tabpanel" aria-label="Output and netlist" hidden>
+            <div class="serial" id="outputLog" aria-live="polite"></div>
+            <div class="row">
+              <button class="btn icon-btn" id="outNetlist" type="button" aria-label="Inspect circuit netlist" title="Inspect circuit netlist"><i class="fa-solid fa-diagram-project" aria-hidden="true"></i></button>
+              <button class="btn icon-btn" id="outClear" type="button" aria-label="Clear output" title="Clear output"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
+            </div>
+          </div>
+          <div class="tabpane" id="paneLibs" role="tabpanel" aria-label="Library manager" hidden>
+            <div class="tool-row">
+              <input id="libSearch" type="search" placeholder="Search libraries…" aria-label="Search libraries">
+              <select id="libCat" aria-label="Library category">
+                <option value="all" selected>All</option>
+                <option value="Actuator">Actuator</option>
+                <option value="Display">Display</option>
+                <option value="Sensor">Sensor</option>
+              </select>
+            </div>
+            <div class="lib-list" id="libList"></div>
           </div>
         </div>
-        <div class="tabpane" id="paneSerial" role="tabpanel" aria-label="Serial monitor" hidden>
-          <div class="tool-row">
-            <select id="serialBaud" aria-label="Baud rate">
-              <option value="4800">4800 baud</option>
-              <option value="9600" selected>9600 baud</option>
-              <option value="19200">19200 baud</option>
-              <option value="38400">38400 baud</option>
-              <option value="57600">57600 baud</option>
-              <option value="115200">115200 baud</option>
-            </select>
-            <label class="inline-chk"><input type="checkbox" id="serialTime"> Time</label>
-          </div>
-          <div class="serial-status" id="serialStatus" hidden></div>
-          <div class="serial" id="serialLog" aria-live="polite"></div>
-          <form class="serial-send" id="serialForm">
-            <input id="serialInput" placeholder="Send a line…" autocomplete="off" aria-label="Serial input">
-            <button class="btn" type="submit">Send</button>
-          </form>
-          <div class="row"><button class="btn" id="serialClear" type="button">Clear</button></div>
-        </div>
-        <div class="tabpane" id="paneScope" role="tabpanel" aria-label="Oscilloscope" hidden>
-          <div class="tool-row">
-            <select id="scopeSrc" aria-label="Signal channel">
-              <option value="auto" selected>Auto (Active signal)</option>
-              <option value="pot">Potentiometer (V)</option>
-              <option value="buzzer">Buzzer (Square wave)</option>
-              <option value="d13">Arduino D13</option>
-              <option value="d9">Arduino PWM ~9</option>
-              <option value="battery">Battery DC</option>
-            </select>
-            <select id="scopeRate" aria-label="Timebase">
-              <option value="1">1x</option>
-              <option value="2" selected>2x</option>
-              <option value="4">4x</option>
-            </select>
-            <button class="btn" id="scopePause" type="button">Pause</button>
-          </div>
-          <canvas id="scope" width="260" height="170" aria-label="Oscilloscope trace"></canvas>
-          <div class="scope-stats" id="scopeStats">0.00 V · 0 Hz</div>
-          <p class="hint" id="scopeHint">Connect or add a potentiometer, buzzer, or run a sketch.</p>
-        </div>
-        <div class="tabpane" id="paneOutput" role="tabpanel" aria-label="Output and netlist" hidden>
-          <div class="serial" id="outputLog" aria-live="polite"></div>
-          <div class="row">
-            <button class="btn" id="outNetlist" type="button">Inspect Netlist</button>
-            <button class="btn" id="outClear" type="button">Clear</button>
-          </div>
-        </div>
-        <div class="tabpane" id="paneLibs" role="tabpanel" aria-label="Library manager" hidden>
-          <div class="tool-row">
-            <input id="libSearch" type="search" placeholder="Search libraries…" aria-label="Search libraries">
-            <select id="libCat" aria-label="Library category">
-              <option value="all" selected>All</option>
-              <option value="Actuator">Actuator</option>
-              <option value="Display">Display</option>
-              <option value="Sensor">Sensor</option>
-            </select>
-          </div>
-          <div class="lib-list" id="libList"></div>
-        </div>
+      </section>
+      <div class="dock-launcher tabs" id="dockLauncher" role="tablist" aria-label="Tool windows">
+        <button class="tab dock-launcher-btn" type="button" role="tab" data-dock-tool="serial" aria-label="Serial Monitor" aria-selected="false" aria-pressed="false" aria-controls="paneSerial" title="Open Serial Monitor">
+          <i class="fa-solid fa-terminal" aria-hidden="true"></i>
+        </button>
+        <button class="tab dock-launcher-btn" type="button" role="tab" data-dock-tool="scope" aria-label="Oscilloscope" aria-selected="false" aria-pressed="false" aria-controls="paneScope" title="Open Oscilloscope">
+          <i class="fa-solid fa-wave-square" aria-hidden="true"></i>
+        </button>
+        <button class="tab dock-launcher-btn" type="button" role="tab" data-dock-tool="output" aria-label="Output" aria-selected="false" aria-pressed="false" aria-controls="paneOutput" title="Open Output">
+          <i class="fa-solid fa-list-ul" aria-hidden="true"></i>
+        </button>
+        <button class="tab dock-launcher-btn" type="button" role="tab" data-dock-tool="libs" aria-label="Libraries" aria-selected="false" aria-pressed="false" aria-controls="paneLibs" title="Open Library Manager">
+          <i class="fa-solid fa-book-open" aria-hidden="true"></i>
+        </button>
       </div>
-    </section>
-    <div class="dock-launcher tabs" id="dockLauncher" role="tablist" aria-label="Tool windows">
-      <button class="tab dock-launcher-btn" type="button" role="tab" data-dock-tool="serial" aria-selected="false" aria-pressed="false" aria-controls="paneSerial" title="Open Serial Monitor">Serial</button>
-      <button class="tab dock-launcher-btn" type="button" role="tab" data-dock-tool="scope" aria-selected="false" aria-pressed="false" aria-controls="paneScope" title="Open Oscilloscope">Scope</button>
-      <button class="tab dock-launcher-btn" type="button" role="tab" data-dock-tool="output" aria-selected="false" aria-pressed="false" aria-controls="paneOutput" title="Open Output">Output</button>
-      <button class="tab dock-launcher-btn" type="button" role="tab" data-dock-tool="libs" aria-selected="false" aria-pressed="false" aria-controls="paneLibs" title="Open Library Manager">Libraries</button>
-    </div>
+    </aside>
   </div>
 
 </body>

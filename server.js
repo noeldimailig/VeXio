@@ -1,169 +1,99 @@
+import 'dotenv/config';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openDatabase } from './src/db.js';
+import { toNodeHandler } from 'better-auth/node';
+import { createDatabase, initSchema, runAuthMigrations, createRepository } from './server/db.js';
+import { createAuth } from './server/auth.js';
+import { createApiHandler } from './server/api.js';
+import { sendJson, serveStatic } from './server/http.js';
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 const MONACO_DIR = path.join(ROOT_DIR, 'node_modules', 'monaco-editor', 'min', 'vs');
-const DEFAULT_DB = path.join(ROOT_DIR, 'data', 'embedsim.db');
-const MAX_BODY_BYTES = 2 * 1024 * 1024;
 
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.mjs': 'application/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.ttf': 'font/ttf',
-  '.woff': 'font/woff',
-  '.woff2': 'font/woff2',
-  '.ico': 'image/x-icon',
-  '.wasm': 'application/wasm'
-};
-
-function sendJson(res, status, data) {
-  const body = JSON.stringify(data);
-  res.writeHead(status, {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store'
-  });
-  res.end(body);
-}
-
-function readJsonBody(req) {
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    let total = 0;
-    req.on('data', (chunk) => {
-      total += chunk.length;
-      if (total > MAX_BODY_BYTES) {
-        reject(Object.assign(new Error('Payload too large'), { status: 413 }));
-        req.destroy();
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on('end', () => {
-      try {
-        const text = Buffer.concat(chunks).toString('utf8');
-        resolve(text ? JSON.parse(text) : {});
-      } catch {
-        reject(Object.assign(new Error('Invalid JSON'), { status: 400 }));
-      }
-    });
-    req.on('error', reject);
-  });
-}
-
-function serveFileFrom(baseDir, relPath, res) {
-  const resolved = path.resolve(baseDir, relPath);
-  if (resolved !== baseDir && !resolved.startsWith(baseDir + path.sep)) {
-    res.writeHead(403);
-    res.end('Forbidden');
-    return;
-  }
-  fs.readFile(resolved, (err, content) => {
-    if (err) {
-      res.writeHead(err.code === 'ENOENT' ? 404 : 500);
-      res.end(err.code === 'ENOENT' ? 'Not Found' : 'Server Error');
-      return;
-    }
-    const ext = path.extname(resolved).toLowerCase();
-    res.writeHead(200, {
-      'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Cache-Control': 'no-cache'
-    });
-    res.end(content);
-  });
-}
-
-function serveStatic(reqPath, res) {
-  if (reqPath.startsWith('/vendor/monaco/')) {
-    return serveFileFrom(MONACO_DIR, reqPath.slice('/vendor/monaco/'.length), res);
-  }
-  const rel = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '');
-  const staticRoot = fs.existsSync(DIST_DIR) ? DIST_DIR : PUBLIC_DIR;
-  return serveFileFrom(staticRoot, rel, res);
-}
-
-const ALLOWED_PREF_KEYS = new Set(['layout', 'sketch']);
-
-export function createRequestHandler(db) {
+export function createRequestHandler({ api, authHandler }) {
   return async (req, res) => {
     const url = new URL(req.url || '/', 'http://localhost');
-    const pathname = decodeURIComponent(url.pathname);
-    const sceneId = url.searchParams.get('id') || 'default';
-    const prefKey = ALLOWED_PREF_KEYS.has(url.searchParams.get('key')) ? url.searchParams.get('key') : 'layout';
+    let pathname;
+    try {
+      pathname = decodeURIComponent(url.pathname);
+    } catch (err) {
+      if (!(err instanceof URIError)) throw err;
+      return sendJson(res, 400, { error: 'Malformed URL path' });
+    }
 
-    if (pathname === '/api/health' && req.method === 'GET') {
-      return sendJson(res, 200, { ok: true });
-    }
-    if (pathname === '/api/scene' && req.method === 'GET') {
-      return sendJson(res, 200, { scene: db.getScene(sceneId) });
-    }
-    if (pathname === '/api/scene' && req.method === 'PUT') {
+    if (pathname === '/api/auth' || pathname.startsWith('/api/auth/')) {
       try {
-        const body = await readJsonBody(req);
-        const result = db.saveScene(sceneId, body);
-        return sendJson(res, 200, { ok: true, updatedAt: result.updatedAt });
+        return await authHandler(req, res);
       } catch (err) {
-        return sendJson(res, err.status || 400, { error: err.message });
+        console.error('Auth handler error:', err);
+        if (!res.headersSent) sendJson(res, 500, { error: 'Authentication service error' });
+        return;
       }
     }
-    if (pathname === '/api/prefs' && req.method === 'GET') {
-      return sendJson(res, 200, { prefs: db.getPrefs(prefKey) });
-    }
-    if (pathname === '/api/prefs' && req.method === 'PUT') {
-      try {
-        const body = await readJsonBody(req);
-        db.savePrefs(prefKey, body);
-        return sendJson(res, 200, { ok: true });
-      } catch (err) {
-        return sendJson(res, err.status || 400, { error: err.message });
-      }
-    }
-    if (pathname === '/api/libs' && req.method === 'GET') {
-      return sendJson(res, 200, { libs: db.getLibs() });
-    }
-    if (pathname === '/api/libs/install' && req.method === 'POST') {
-      try {
-        const body = await readJsonBody(req);
-        const libs = db.installLib(body);
-        return sendJson(res, 200, { ok: true, libs });
-      } catch (err) {
-        return sendJson(res, err.status || 400, { error: err.message });
-      }
-    }
-    if (pathname === '/api/libs' && req.method === 'DELETE') {
-      const id = url.searchParams.get('id') || '';
-      return sendJson(res, 200, { ok: true, libs: db.uninstallLib(id) });
-    }
+
+    const handled = await api(req, res, url, pathname);
+    if (handled) return;
+
     if (req.method === 'GET' || req.method === 'HEAD') {
-      return serveStatic(pathname, res);
+      return serveStatic(pathname, res, {
+        distDir: DIST_DIR,
+        publicDir: PUBLIC_DIR,
+        monacoDir: MONACO_DIR
+      });
     }
     res.writeHead(405);
     res.end('Method Not Allowed');
   };
 }
 
-export function createAppServer({ dbPath = process.env.EMBEDSIM_DB || DEFAULT_DB } = {}) {
-  const db = openDatabase(dbPath);
-  const server = http.createServer(createRequestHandler(db));
-  server.on('close', () => db.close());
-  return { server, db };
+export async function createAppServer({
+  databaseUrl = process.env.DATABASE_URL,
+  pgliteDir = process.env.PGLITE_DIR
+} = {}) {
+  const db = createDatabase({ databaseUrl, pgliteDir });
+  const auth = createAuth(db.pool);
+  await runAuthMigrations(auth);
+  await initSchema(db.pool);
+  const repo = createRepository(db.pool);
+  const api = createApiHandler({ auth, repo });
+  const authHandler = toNodeHandler(auth);
+  const server = http.createServer(createRequestHandler({ api, authHandler }));
+  server.on('close', () => {
+    db.close().catch((err) => console.error('Database close error:', err));
+  });
+  return { server, db, repo, auth };
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const port = Number(process.env.PORT) || 3000;
   const host = process.env.HOST || '127.0.0.1';
-  const { server } = createAppServer();
+  const { server, repo, db } = await createAppServer();
+  const idleSeconds = Number(process.env.PROCTOR_IDLE_SECONDS) || 120;
+  const sweeper = setInterval(() => {
+    repo.sweepIdleAttempts(idleSeconds).catch((err) => console.error('Proctor sweep failed:', err.message));
+  }, 60_000);
+  sweeper.unref();
+
+  const shutdown = async () => {
+    clearInterval(sweeper);
+    server.close(async () => {
+      await db.close();
+      process.exit(0);
+    });
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+
   server.listen(port, host, () => {
-    console.log(`EmbedSim running offline-first at http://${host}:${port}`);
+    const storage = process.env.DATABASE_URL ? 'PostgreSQL' : `embedded Postgres (${process.env.PGLITE_DIR || 'data/pglite'})`;
+    console.log(`EmbedSim running at http://${host}:${port} using ${storage}`);
+    if (fs.existsSync(DIST_DIR) && !fs.existsSync(path.join(DIST_DIR, 'index.html'))) {
+      console.warn('dist/ exists but has no index.html; run npm run build for production assets.');
+    }
   });
 }

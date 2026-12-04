@@ -1,7 +1,7 @@
 import { DEFS } from './parts/index.js';
 import { partBounds, snapToBoard } from './geometry.js';
 import { createRenderer } from './renderer.js';
-import { createStorage } from './storage.js';
+import { createStorage, sanitizeScene } from './storage.js';
 import { createPanels } from './panels.js';
 import { bindInteraction } from './interaction.js';
 import { createHistory } from './history.js';
@@ -331,27 +331,118 @@ window.addEventListener('resize', () => {
   renderer.renderStatus();
 });
 
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').catch(() => {});
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch((err) => {
+    console.error('Service worker registration failed:', err);
+  });
 }
 
-/* ---------- Boot ---------- */
-panels.buildPalette();
-const local = storage.loadLocalScene();
-if (local) applySceneData(local);
-else defaultScene();
-history.reset(sceneSnapshot());
+/* ---------- Workspace lifecycle ---------- */
+let mounted = false;
+let activeScope = null;
+let currentSession = null;
 
-panels.buildProps();
-renderer.render();
-updateHistoryButtons();
-panels.log('Arduino Bench ready', 'sys');
-if (!local || !local.view) requestAnimationFrame(() => actions.fit());
+function safeScene(scene) {
+  return sanitizeScene(scene, DEFS);
+}
 
-storage.syncWithServer((remote) => {
-  applySceneData(remote);
+const workspaceApi = {
+  setSketch(code) {
+    panels.setSketch(String(code ?? ''));
+  },
+  getSketch() {
+    return panels.getSketch();
+  },
+  setScene(scene) {
+    const clean = safeScene(scene);
+    if (clean) {
+      if (!clean.view) clean.view = { x: 0, y: 0, z: 1 };
+      applySceneData(clean);
+      panels.buildProps();
+      renderer.render();
+      updateHistoryButtons();
+      if (!scene || !scene.view) requestAnimationFrame(() => actions.fit());
+    }
+  },
+  getScene() {
+    return { ...sceneSnapshot(), view: { ...state.view }, updatedAt: Date.now() };
+  },
+  setReadOnly(readOnly) {
+    panels.setReadOnly(!!readOnly);
+  },
+  stopSimulation() {
+    panels.stopSimulation();
+  },
+  refreshLayout() {
+    panels.applyLayout();
+    renderer.updateFloat();
+    renderer.renderStatus();
+  }
+};
+
+async function bootScene() {
+  panels.buildPalette();
+  const local = storage.loadLocalScene();
+  if (local) applySceneData(local);
+  else defaultScene();
+  history.reset(sceneSnapshot());
+
   panels.buildProps();
   renderer.render();
   updateHistoryButtons();
-  if (!remote.view) requestAnimationFrame(() => actions.fit());
-});
+  panels.log('Arduino Bench ready', 'sys');
+  if (!local || !local.view) requestAnimationFrame(() => actions.fit());
+
+  try {
+    await storage.syncWithServer((remote) => {
+      applySceneData(remote);
+      panels.buildProps();
+      renderer.render();
+      updateHistoryButtons();
+      if (!remote.view) requestAnimationFrame(() => actions.fit());
+    });
+  } catch {
+    /* offline: local scene remains usable */
+  }
+}
+
+export async function mountWorkspace(options = {}) {
+  currentSession = options.session || currentSession;
+  document.getElementById('bootScreen')?.setAttribute('hidden', '');
+  dom.appEl.hidden = false;
+
+  const scope = options.sceneScope || 'default';
+  if (!mounted || scope !== activeScope) {
+    storage.setSceneScope(scope);
+    activeScope = scope;
+    await bootScene();
+    mounted = true;
+  }
+
+  await panels.whenEditorReady();
+
+  if (options.activity) {
+    if (options.activity.starterScene) workspaceApi.setScene(options.activity.starterScene);
+    if (options.activity.starterCode) panels.setSketch(String(options.activity.starterCode));
+  }
+
+  panels.applyLayout();
+  requestAnimationFrame(() => {
+    panels.applyLayout();
+    renderer.updateFloat();
+    renderer.renderStatus();
+  });
+
+  window.ArduinoBench = workspaceApi;
+  window.dispatchEvent(new CustomEvent('arduino-bench:mounted', { detail: options }));
+  return workspaceApi;
+}
+
+export function unmountWorkspace() {
+  panels.stopSimulation();
+  dom.appEl.hidden = true;
+}
+
+export function getWorkspaceSession() {
+  return currentSession;
+}

@@ -17,17 +17,19 @@ function readJson(key) {
 function writeJson(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    /* storage unavailable */
+    return true;
+  } catch (error) {
+    console.error(`Unable to save ${key} in local storage:`, error);
+    return false;
   }
 }
 
 export function sanitizeScene(d, defs) {
-  if (!d || !Array.isArray(d.parts) || !d.parts.length) return null;
+  if (!d || !Array.isArray(d.parts)) return null;
   const parts = d.parts
-    .filter((p) => p && defs[p.type])
+    .filter((p) => p && Object.hasOwn(defs, p.type))
     .map((p) => {
-      const props = Object.assign(structuredClone(defs[p.type].props), p.props || {});
+      const props = { ...structuredClone(defs[p.type].props), ...(p.props || {}) };
       // Older scenes stored resistor band codes instead of ohms.
       if (p.type === 'resistor' && p.props && p.props.ohms == null && p.props.bands) {
         props.ohms = OLD_BANDS[p.props.bands] || 220;
@@ -65,45 +67,62 @@ export function createStorage(defs, onStatusChange) {
   let syncTimer = null;
   let prefsTimer = null;
   let sketchTimer = null;
+  let sceneScope = 'default';
 
   function setStatus(mode, text) {
     if (onStatusChange) onStatusChange(mode, text);
   }
 
-  function loadLocalScene() {
-    return sanitizeScene(readJson(SCENE_KEY), defs);
+  function sceneKey() {
+    return sceneScope === 'default' ? SCENE_KEY : `${SCENE_KEY}:${sceneScope}`;
   }
 
-  async function pushScene(snapshot) {
+  function syncKey() {
+    return sceneScope === 'default' ? SYNC_KEY : `${SYNC_KEY}:${sceneScope}`;
+  }
+
+  function sceneQuery() {
+    return `?id=${encodeURIComponent(sceneScope)}`;
+  }
+
+  function setSceneScope(scope) {
+    sceneScope = scope ? String(scope) : 'default';
+  }
+
+  function loadLocalScene() {
+    return sanitizeScene(readJson(sceneKey()), defs);
+  }
+
+  async function pushScene(snapshot, locallySaved = true) {
     try {
-      const res = await fetch('/api/scene', {
+      const res = await fetch(`/api/scene${sceneQuery()}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(snapshot),
         keepalive: true
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      writeJson(SYNC_KEY, { dirty: false, updatedAt: snapshot.updatedAt });
-      setStatus('synced', 'Saved (SQLite)');
+      writeJson(syncKey(), { dirty: false, updatedAt: snapshot.updatedAt });
+      setStatus('synced', 'Saved (Postgres)');
     } catch {
-      writeJson(SYNC_KEY, { dirty: true, updatedAt: snapshot.updatedAt });
-      setStatus('offline', 'Offline (local)');
+      writeJson(syncKey(), { dirty: true, updatedAt: snapshot.updatedAt });
+      setStatus('offline', locallySaved ? 'Offline (local)' : 'Save failed (local storage unavailable)');
     }
   }
 
   function saveScene(snapshot) {
     const payload = { ...snapshot, updatedAt: Date.now() };
-    writeJson(SCENE_KEY, payload);
-    writeJson(SYNC_KEY, { dirty: true, updatedAt: payload.updatedAt });
+    const sceneSaved = writeJson(sceneKey(), payload);
+    const syncSaved = writeJson(syncKey(), { dirty: true, updatedAt: payload.updatedAt });
     clearTimeout(syncTimer);
-    syncTimer = setTimeout(() => pushScene(payload), 250);
+    syncTimer = setTimeout(() => pushScene(payload, sceneSaved && syncSaved), 250);
   }
 
   async function syncWithServer(applyRemoteScene) {
-    const syncMeta = readJson(SYNC_KEY);
-    const local = readJson(SCENE_KEY);
+    const syncMeta = readJson(syncKey());
+    const local = readJson(sceneKey());
     try {
-      const res = await fetch('/api/scene', { cache: 'no-store' });
+      const res = await fetch(`/api/scene${sceneQuery()}`, { cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       const remote = sanitizeScene(data && data.scene, defs);
@@ -117,11 +136,11 @@ export function createStorage(defs, onStatusChange) {
         return;
       }
       if (remote && (!local || remote.updatedAt > (local.updatedAt || 0))) {
-        writeJson(SCENE_KEY, remote);
-        writeJson(SYNC_KEY, { dirty: false, updatedAt: remote.updatedAt });
+        writeJson(sceneKey(), remote);
+        writeJson(syncKey(), { dirty: false, updatedAt: remote.updatedAt });
         applyRemoteScene(remote);
       }
-      setStatus('synced', 'Saved (SQLite)');
+      setStatus('synced', 'Saved (Postgres)');
     } catch {
       setStatus('offline', 'Offline (local)');
     }
@@ -142,22 +161,28 @@ export function createStorage(defs, onStatusChange) {
   }
 
   function saveSketch(text) {
+    let locallySaved = true;
     try {
       localStorage.setItem(SKETCH_KEY, text);
-    } catch {
-      /* storage unavailable */
+    } catch (error) {
+      locallySaved = false;
+      console.error('Unable to save sketch in local storage:', error);
     }
     clearTimeout(sketchTimer);
     sketchTimer = setTimeout(async () => {
       try {
-        await fetch('/api/prefs?key=sketch', {
+        const res = await fetch('/api/prefs?key=sketch', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ code: text }),
           keepalive: true
         });
-      } catch {
-        /* offline: localStorage already updated */
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      } catch (error) {
+        if (!locallySaved) {
+          console.error('Unable to save sketch:', error);
+          setStatus('offline', 'Sketch save failed (local storage unavailable)');
+        }
       }
     }, 300);
   }
@@ -208,8 +233,8 @@ export function createStorage(defs, onStatusChange) {
   }
 
   window.addEventListener('online', () => {
-    const syncMeta = readJson(SYNC_KEY);
-    const local = readJson(SCENE_KEY);
+    const syncMeta = readJson(syncKey());
+    const local = readJson(sceneKey());
     if (syncMeta && syncMeta.dirty && local) pushScene(local);
   });
 
@@ -261,6 +286,7 @@ export function createStorage(defs, onStatusChange) {
   }
 
   return {
+    setSceneScope,
     loadLocalScene, saveScene, syncWithServer,
     loadPrefs, savePrefs, syncPrefs,
     loadSketch, saveSketch, syncSketch,
