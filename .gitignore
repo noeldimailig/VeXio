@@ -7,17 +7,26 @@ coverage/
 .env
 .env.*
 !.env.example
-data/*.db
-data/*.db-*
-data/pglite/
+# PGlite/PostgreSQL data directories and SQLite files (any name or location)
+data/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+pgdata/
+pg_data/
 
 # Logs and OS metadata
 *.log
 npm-debug.log*
 yarn-debug.log*
+yarn-error.log*
 pnpm-debug.log*
 .DS_Store
 Thumbs.db
 
+# Scratch and temporary files (previews, scripts, throwaway databases)
+tmp-*
+.tmp-*
 *.tmp
-.tmp-preview-db/
